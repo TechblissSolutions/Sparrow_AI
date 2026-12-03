@@ -1,0 +1,203 @@
+import { askJson } from './ai';
+import { STUDIO_LANGUAGES } from './models';
+
+export const CHANNEL_RULES: Record<string, string> = {
+  linkedin: 'LinkedIn: strong first line, short paragraphs, under 1,800 characters, up to 5 hashtags. Image 4:5.',
+  instagram: 'Instagram: caption under 1,500 characters, 5-12 relevant hashtags, visual-first idea. Image 4:5.',
+  facebook: 'Facebook: conversational, under 800 characters, up to 3 hashtags. Image 1:1.',
+  google: 'Google Business Profile: under 1,200 characters, no hashtags, clear local action. Image 4:3.',
+  twitter: 'X: under 260 characters including hashtags. Image 16:9.',
+  blog: 'Blog article.',
+};
+export const aspectFor = (channel: string) =>
+  ({ linkedin: '4:5', instagram: '4:5', facebook: '1:1', google: '4:3', twitter: '16:9', blog: '16:9' })[channel] ?? '1:1';
+
+const VOICE_BY_OWNER: Record<string, string> = {
+  company: 'Company page: speak as "we", about the business, its offer and its customers.',
+  cxo: 'Senior leader\'s personal profile: first person "I", point of view, lessons and market opinion. No hard selling. Never invent personal anecdotes.',
+  employee: 'Employee\'s personal profile: first person "I", practical know-how from their role. Do not speak for the company or announce company news. Never invent personal anecdotes.',
+  unknown: 'Owner not confirmed: keep a neutral, informative voice.',
+};
+/** What a post must sound like for THIS profile: seniority, function and industry decide topic, depth and voice. */
+export function personaLine(account: any, client: any) {
+  if (!account) return '';
+  const title = account.owner_title || 'not given';
+  const industry = account.voice?.persona?.industry || 'the industry in the business profile';
+  if (account.owner_type === 'company') return `PROFILE FIT: company page for a business in ${industry}. Write for its buyers and partners in that industry's own vocabulary.`;
+  return `PROFILE FIT (decides topic, depth and vocabulary): the profile belongs to "${title}" in ${industry} (business: ${client.profile?.company_name ?? 'the client'}).
+- Work out seniority and function from the title, then write at exactly that level. A founder/CEO/CXO posts judgement: market shifts, trade-offs, decisions, hiring, risk, what they would do differently; no step-by-step tutorials, no product pitch. A VP/director posts how their team runs things: frameworks, metrics, mistakes. A manager or specialist posts hands-on practice: how-tos, checklists, tools, examples.
+- Function sets the subject. Technology leaders (CTO, CIO, engineering, security, data, product): architecture, build vs buy, reliability, security, AI adoption, engineering leadership, with real technical depth and correct terms. Marketing/sales: demand, pipeline, positioning, buyer behaviour. Finance: unit economics, cash, risk. Operations/HR: process, people, scale.
+- If the industry is not technology (for example healthcare, real estate, manufacturing, education, retail), write what a leader in that industry actually deals with, in that industry's language and examples. Do not push technology talk onto a non-technology leader unless the business sells it.
+- Readers are their peers and customers at that level. Never invent personal anecdotes, employers, results or credentials.`;
+}
+const block = (label: string, v: unknown) => `<source name="${label}">\n${typeof v === 'string' ? v : JSON.stringify(v)}\n</source>`;
+
+export function guessOwner(accountType: string, title: string) {
+  if (/page|business|organi[sz]ation|location/i.test(accountType)) return 'company';
+  if (/\b(ceo|cto|cmo|coo|cfo|cio|chro|chief|founder|co-founder|owner|president|managing director|director|partner)\b/i.test(title))
+    return /\bassistant\b|\bto the\b/i.test(title) ? 'employee' : 'cxo';
+  return title.trim() ? 'employee' : 'unknown';
+}
+
+/** Accepts posts separated by a line of --- , or a LinkedIn data-export CSV (ShareCommentary column). */
+export function parsePastPosts(raw: string): string[] {
+  const rows: string[][] = [];
+  if (/^﻿?[^\n]*ShareCommentary/i.test(raw)) {
+    let row: string[] = [], cell = '', q = false;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (q) { if (c === '"' && raw[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell || row.length) rows.push([...row, cell]);
+    const col = rows[0].findIndex((h) => /ShareCommentary/i.test(h));
+    return rows.slice(1).map((r) => (r[col] ?? '').trim()).filter(Boolean).slice(0, 40);
+  }
+  return raw.split(/^\s*-{3,}\s*$/m).map((s) => s.trim()).filter((s) => s.length > 20).slice(0, 40);
+}
+
+export const analyseBusiness = (url: string, text: string, summary: string) => askJson<{
+  profile: { company_name: string; summary: string; audience: string; offerings: string[]; value_proposition: string; tone: string; market: string };
+  keywords: { keyword: string; intent: string; use: 'blog' | 'social' | 'both' }[];
+}>(`Build the business profile and a keyword set from this business.
+Return {"profile":{"company_name","summary","audience","offerings":[],"value_proposition","tone","market"},"keywords":[{"keyword","intent":"informational|commercial|transactional|local","use":"blog|social|both"}]}.
+Give 20-25 specific keywords a buyer would search. Do not state search volumes. "market" is a short industry phrase for news search.
+Website: ${url}
+${block('owner summary', summary || 'none')}
+${block('website', text || 'not available')}`, 0.3);
+
+export const analyseVoice = (posts: string[], owner: string, title: string) => askJson<{
+  summary: string; hooks: string; structure: string; length: string; topics: string[]; avoid: string;
+}>(`Describe how this person or page writes, from their past posts. Owner type: ${owner}. Title: ${title || 'not given'}.
+Return {"summary","hooks","structure","length","topics":[],"avoid"}. Describe only what the posts show.
+${block('past posts', posts.slice(0, 25).join('\n---\n').slice(0, 20000))}`, 0.2);
+
+export type Slot = { id: number; date: string; channel: string; account?: string; owner?: string; title?: string; voice?: unknown };
+
+export const planWeek = (client: any, slots: Slot[], trends: unknown, recent: string[]) => askJson<{
+  items: { id: number; topic: string; angle: string; keywords: string[] }[];
+}>(`Plan a content calendar. Give exactly one item per slot id.
+Return {"items":[{"id","topic","angle","keywords":[2-4]}]}.
+Pick keywords from the keyword set; use a current headline only where it is truly relevant to this business. Do not repeat recent topics.
+Match each topic to who owns the account (seniority, function, industry) and what they have posted about before: a CXO gets point-of-view topics for their industry, a technical leader gets technical depth, a non-technical leader gets their own industry's issues.
+${block('business', client.profile)}
+${block('strategy', client.strategy)}
+${block('brand DNA', client.dna)}
+${block('keyword set', client.keywords)}
+${block('current headlines', trends)}
+${block('recent topics', recent)}
+${block('slots', slots)}`);
+
+export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
+
+const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: the concept or visual metaphor, hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, colour codes, logos or other companies' brands in it.`;
+
+export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
+  const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).
+Return {"versions":[{"label","title","headline","body","hashtags":[],"cta","image_prompt"}]}.
+"headline" is the text set on the artwork: at most 7 words, punchy and true. "cta" is at most 4 words.
+${CHANNEL_RULES[post.channel] ?? ''}
+${account ? VOICE_BY_OWNER[account.owner_type] : ''}
+${personaLine(account, client)}
+Topic: ${post.topic}
+Angle: ${post.angle}
+Keywords: ${post.keywords.join(', ')}
+${ART}
+Tone and style are broad traits only. Never imitate or name a real creator.
+${block('business', client.profile)}
+${block('strategy', client.strategy)}
+${block('brand DNA', client.dna)}
+${block('writing voice', account?.voice ?? {})}
+${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
+${block('current headlines', trends)}
+${block('change request', note || 'none')}`, 0.7, true);
+  return (out.versions ?? []).slice(0, 3);
+}
+
+export { writeBlog } from './blog';
+
+/** Mechanical checks shown to the reviewer; they do not replace reading the post. */
+export function checks(channel: string, d: Draft, keyword = ''): string[] {
+  const flags: string[] = [];
+  const text = `${d.body} ${(d.hashtags ?? []).join(' ')}`;
+  const max = ({ twitter: 280, linkedin: 3000, instagram: 2200, google: 1500 } as Record<string, number>)[channel];
+  if (max && text.length > max) flags.push(`Too long for ${channel}: ${text.length}/${max} characters`);
+  if (/\[[^\]\n]{2,40}\](?!\()/.test(d.body)) flags.push('Has a [placeholder] to fill in');
+  if (/\d+(\.\d+)?\s?%|₹\s?\d|\$\s?\d/.test(d.body)) flags.push('Contains a figure: verify it before publishing');
+  if (channel === 'blog' && keyword && !`${d.title} ${d.body.slice(0, 700)}`.toLowerCase().includes(keyword.toLowerCase()))
+    flags.push('Primary keyword missing from the title and introduction');
+  return flags;
+}
+
+export const PACKS: Record<string, string> = {
+  ads: '3 Google search ads (headlines <=30 characters, descriptions <=90) and 3 Meta ad copies',
+  email: 'a 5-email nurture sequence with subject lines',
+  messages: '5 WhatsApp messages, 2 SMS and 3 lead follow-up messages, each with an opt-out line',
+  website: 'homepage headline, subheadline and CTA, About, services, Why choose us, 6 FAQs, SEO title and meta description',
+  video: '3 production-ready short-video (Reel/Short) scripts, each with a 2-second hook, a shot-by-shot table (seconds, camera and framing, visual, on-screen text, voice-over), music and pacing notes, brand colour use and an end card with the call to action',
+};
+export const writePack = (client: any, kind: string, note: string) => askJson<{ markdown: string }>(
+  `Write ${PACKS[kind]}. Return {"markdown"}.\n${block('business', client.profile)}\n${block('strategy', client.strategy)}\n${block('brand DNA', client.dna)}\n${block('extra instructions', note || 'none')}`, 0.7, true);
+
+export type Dna = { voice: string; visual_style: string; pain_points: string[]; buying_triggers: string[]; do: string[]; dont: string[] };
+const DNA_SHAPE = '{"voice","visual_style","pain_points":[],"buying_triggers":[],"do":[],"dont":[]}';
+
+export const buildDna = (client: any, siteText: string) => askJson<Dna>(
+  `Describe this brand's DNA. Return ${DNA_SHAPE}. Pain points and buying triggers are hypotheses from the offer, not claims about real customers.
+${block('business', client.profile)}
+${block('website', siteText || 'not available')}`, 0.3);
+
+export const tuneDna = (dna: unknown, feedback: string) => askJson<Dna>(
+  `Update the brand DNA to reflect the feedback and keep everything else. Return ${DNA_SHAPE}.
+${block('current DNA', dna)}
+${block('feedback', feedback)}`, 0.2);
+
+export type Creative = { channel?: string; subline?: string; points?: string[]; festival?: boolean; language?: string; headline?: string; primary_text?: string; cta?: string; hashtags?: string[]; subject?: string; preheader?: string; paragraphs?: string[]; image_prompt: string; label: string };
+
+export const LANGUAGES = STUDIO_LANGUAGES;
+
+export const CHANNELS: Record<string, string> = {
+  linkedin: 'LinkedIn: "primary_text" is 700 to 1200 characters. The first line is a sharp hook. Short paragraphs separated by blank lines, a clear point of view, no emoji clutter, and a closing question or soft call to action. 3 to 5 "hashtags".',
+  instagram: 'Instagram: "primary_text" is a caption of at most 300 characters with a strong first line and at most 3 emojis. 8 to 12 "hashtags".',
+  facebook: 'Facebook: "primary_text" is a friendly, conversational post of at most 400 characters. At most 2 "hashtags".',
+};
+
+export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '') {
+  const shape = {
+    ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',
+    social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"points" (0-3 labels of <=3 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
+    email: '2 marketing emails with different angles: {"label","subject","preheader","headline","paragraphs":[],"cta","image_prompt"}',
+    whatsapp: '3 WhatsApp broadcast messages with different angles: {"label","headline" (<=6 words, set on the artwork),"subline" (<=10 words),"primary_text" (the message, at most 400 characters, friendly, one clear action, no hashtags),"cta","hashtags":[],"image_prompt"}',
+    reel: '3 short-video (Reel or Short) concepts of 20 to 30 seconds: {"label","headline" (the on-screen hook, <=8 words),"subline" (<=10 words),"primary_text" (the script as numbered scenes, each as "1. Visual: ... Voice: ...", separated by blank lines, 5 to 7 scenes),"hashtags":[],"cta","image_prompt" (the cover frame)}',
+  }[kind];
+  const channelNote = kind === 'social' && CHANNELS[channel] ? `This is for ${CHANNELS[channel]}` : '';
+  const occasion = festival
+    ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the occasion name, "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
+    : '';
+  const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
+Return {"items":[...]}. "cta" is at most 4 words.
+${channelNote}
+${ART}
+${occasion}
+Write "headline", "subline", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
+${block('brief', brief || 'Promote the main offer')}
+${block('business', client.profile)}
+${block('strategy', client.strategy)}
+${block('brand DNA', client.dna)}`, 0.8, true);
+  return (out.items ?? []).slice(0, 3).map((x) => ({ ...x, language, festival, ...(channel ? { channel } : {}) }));
+}
+
+export const chatReply = (client: any, history: { role: string; body: string }[], posts: unknown) => askJson<{
+  reply: string; ideas: { topic: string; angle: string; channel: string }[];
+}>(`You are this client's marketing assistant. Answer the last user message briefly and practically.
+You cannot see engagement or ad results, and you cannot publish or change anything; say so if asked.
+Return {"reply","ideas":[{"topic","angle","channel":"linkedin|instagram|facebook|blog"}]} with at most 3 ideas, only when useful.
+${block('business', client.profile)}
+${block('brand DNA', client.dna)}
+${block('keywords', client.keywords)}
+${block('headlines', client.trends)}
+${block('calendar', posts)}
+${block('conversation', history)}`, 0.5);

@@ -1,0 +1,23 @@
+# Vercel's free plan runs cron once a day, so this calls the publish queue every 5 minutes instead.
+# GitHub can delay a run by a few minutes at busy times. The queue publishes anything already due.
+name: Publish queue
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$APP_URL" && test -n "$CRON_SECRET" || { echo "Set the APP_URL and CRON_SECRET secrets"; exit 1; }
+          code=$(curl -s -o out.txt -w '%{http_code}' --max-time 120 -H "authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/publish-due")
+          cat out.txt; echo
+          test "$code" = "200"

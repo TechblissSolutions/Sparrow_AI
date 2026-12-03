@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "crons": [{ "path": "/api/cron", "schedule": "30 0 * * *" }]
+}

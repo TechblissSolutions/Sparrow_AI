@@ -1,0 +1,74 @@
+# Runs the checks. Called by deploy.yml on every push to main, and on its own for pull requests.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5499:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Stand-in services only. Nothing here touches Groq, Gemini, GoHighLevel, Razorpay or WordPress.
+      DATABASE_URL: postgres://app@localhost:5499/postgres
+      APP_SECRET: '0123456789012345678901234567890123456789'
+      APP_URL: http://localhost:3000
+      GEMINI_API_KEY: test
+      GEMINI_BASE_URL: http://localhost:4010
+      SERPER_API_KEY: test
+      SERPER_BASE_URL: http://localhost:4010/news
+      GHL_BASE_URL: http://localhost:4010
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: admin-pass-123
+      INSECURE_COOKIES: '1'
+      ALLOW_LOCAL_WP: '1'
+      CRON_SECRET: cron-test-secret
+      RAZORPAY_KEY_ID: k
+      RAZORPAY_KEY_SECRET: s
+      RAZORPAY_WEBHOOK_SECRET: whsec
+      RAZORPAY_BASE_URL: http://localhost:4010/rz
+      SIGNUPS_PER_HOUR: '100'
+      LINKEDIN_CLIENT_ID: l
+      LINKEDIN_CLIENT_SECRET: l
+      META_APP_ID: m
+      META_APP_SECRET: m
+      LINKEDIN_AUTH_URL: http://localhost:4010/li
+      LINKEDIN_API_URL: http://localhost:4010/li
+      META_GRAPH_URL: http://localhost:4010/graph
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+      - name: Create tables
+        run: node scripts/setup.mjs
+      - name: Start the app
+        run: |
+          nohup npx next start -p 3000 > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && exit 0; sleep 2; done
+          cat app.log; exit 1
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: App log on failure
+        if: failure()
+        run: tail -n 100 app.log || true

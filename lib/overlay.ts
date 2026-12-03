@@ -1,0 +1,202 @@
+// Places the client's real logo file on a generated image. The AI never redraws it.
+import sharp, { type OverlayOptions } from 'sharp';
+import { db } from './db';
+import type { Guide } from './guide';
+import type { Copy } from './artwork';
+import { typesetLayers } from './typeset';
+
+export const LOGO_POSITIONS = ['auto', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'none'];
+const position = (brand: any): string => (LOGO_POSITIONS.includes(brand.logo_position) ? brand.logo_position : 'auto');
+const contactItems = (brand: any) => (['address', 'phone', 'email'] as const).map((k) => ({ k, text: String(brand.contact?.[k] ?? '').trim() })).filter((x) => x.text);
+
+export function logoNote(brand: any) {
+  const p = position(brand);
+  const logo = p !== 'none' && (brand.logo || brand.favicon);
+  const [v, h] = p.split('-');
+  const where = p === 'auto' ? 'Keep the top 20% of the canvas' : `Towards the ${v} ${h}, keep about 18% of the height`;
+  return [
+    logo ? `${where} as sky or background that continues naturally and stays empty (no text, no objects): a logo is added there later. It must not look like a separate area: no box, panel, patch or lighter rectangle.` : '',
+    contactItems(brand).length ? 'Keep the bottom 9% free of text and important detail: a contact strip is added there. Do not write any contact details yourself.' : '',
+    'Never draw any logo, emblem, badge, certification or partner mark, for this company or any other (no Google, Microsoft, Zoho or similar), even if the scene asks for one.',
+  ].filter(Boolean).join('\n');
+}
+
+const lum = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+/** Makes a solid white (or other single colour) logo background transparent, working inwards from the edges. */
+export async function cutBackground(data: Buffer) {
+  const { data: px, info } = await sharp(data).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].map((i) => [...px.subarray(i * 4, i * 4 + 4)]);
+  const bg = corners[0];
+  const near = (i: number, c: number[]) => Math.abs(px[i] - c[0]) + Math.abs(px[i + 1] - c[1]) + Math.abs(px[i + 2] - c[2]) < 48;
+  // Only when all four corners are the same opaque colour; otherwise it is already transparent or is artwork.
+  if (corners.every((c) => c[3] > 250 && near(0, c))) {
+    const seen = new Uint8Array(w * h);
+    const queue: number[] = [];
+    for (let x = 0; x < w; x++) queue.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y++) queue.push(y * w, y * w + w - 1);
+    while (queue.length) {
+      const p = queue.pop()!;
+      if (seen[p] || !near(p * 4, bg)) continue;
+      seen[p] = 1; px[p * 4 + 3] = 0;
+      if (p % w) queue.push(p - 1);
+      if (p % w < w - 1) queue.push(p + 1);
+      if (p >= w) queue.push(p - w);
+      if (p < w * (h - 1)) queue.push(p + w);
+    }
+    // Small enclosed gaps (the inside of letters such as A or P) are cleared too; large inner areas are kept.
+    for (let start = 0; start < w * h; start++) {
+      if (seen[start] || !near(start * 4, bg)) continue;
+      const area: number[] = [], todo = [start];
+      while (todo.length) {
+        const p = todo.pop()!;
+        if (seen[p] || !near(p * 4, bg)) continue;
+        seen[p] = 1; area.push(p);
+        if (p % w) todo.push(p - 1);
+        if (p % w < w - 1) todo.push(p + 1);
+        if (p >= w) todo.push(p - w);
+        if (p < w * (h - 1)) todo.push(p + w);
+      }
+      if (area.length < w * h * 0.02) for (const p of area) px[p * 4 + 3] = 0;
+    }
+  }
+  return sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+}
+
+/** How much detail (text, edges) sits in an area: low means the logo will not cover anything. */
+async function busyness(art: Buffer, left: number, top: number, width: number, height: number) {
+  const region = await sharp(art).extract({ left, top, width, height }).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const px = region.data, w = region.info.width, c = region.info.channels;
+  let strong = 0;
+  for (let i = c; i < px.length; i += c) if ((i / c) % w && Math.abs(px[i] - px[i - c]) > 28) strong++;
+  return strong / (width * height);
+}
+
+async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: number, guide?: Guide, topOnly = false): Promise<OverlayOptions[]> {
+  const side = Math.min(W, H);
+  const trimmed = await sharp(await cutBackground(file)).trim().toBuffer();
+  const meta = await sharp(trimmed).metadata();
+  const cw = meta.width ?? 1, ch = meta.height ?? 1;
+  const box = guide?.logo.mark_box;
+  const hasMotto = !!guide?.logo.has_tagline && !!box;
+  // Whole logo with its motto, or only the symbol and name? The motto stays only if it would still be readable at this size.
+  const fullScale = Math.min((side * 0.4) / cw, (side * 0.16) / ch);
+  const readable = !hasMotto || guide!.logo.tagline_ratio * ch * fullScale >= side * 0.012;
+  const markOnly = hasMotto && (guide!.logo_use === 'mark' || (guide!.logo_use === 'auto' && !readable));
+  let source = trimmed;
+  if (markOnly && box) {
+    const left = Math.min(cw - 1, Math.max(0, Math.round(box[0] * cw))), top = Math.min(ch - 1, Math.max(0, Math.round(box[1] * ch)));
+    source = await sharp(trimmed).extract({ left, top, width: Math.max(1, Math.min(cw - left, Math.round(box[2] * cw))), height: Math.max(1, Math.min(ch - top, Math.round(box[3] * ch))) }).trim().toBuffer();
+  }
+  const logo = await sharp(source).resize(Math.round(side * (markOnly ? 0.3 : 0.4)), Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = logo.info;
+  const margin = Math.round(side * 0.045);
+  const spot = (where: string) => ({
+    left: where.endsWith('left') ? margin : where.endsWith('center') ? Math.round((W - width) / 2) : W - width - margin,
+    top: where.startsWith('top') ? margin : H - height - margin - Math.round(H * 0.08),
+  });
+  const score = (at: { left: number; top: number }) => busyness(art, at.left, at.top, width, height);
+  let at: { left: number; top: number };
+  if (p === 'auto') {
+    // The calmest spot wins; top left is preferred when several are equally calm.
+    const order = topOnly ? ['top-left', 'top-center', 'top-right'] : ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right'];
+    const scores = await Promise.all(order.map(async (o, i) => (await score(spot(o))) + i * 0.004));
+    at = spot(order[scores.indexOf(Math.min(...scores))]);
+  } else {
+    at = spot(p);
+    if ((await score(at)) > 0.03) {
+      const best = await score(at);
+      for (const other of ['top-left', 'top-center', 'top-right']) if ((await score(spot(other))) < best * 0.6) at = spot(other);
+    }
+  }
+
+  const under = (await sharp(await sharp(art).extract({ ...at, width, height }).toBuffer()).removeAlpha().stats()).channels;
+  const behind = lum(under[0].mean, under[1].mean, under[2].mean);
+  // No box or glow. Black, grey or white parts that would vanish are switched to white or near-black; brand colours are kept.
+  const px = Buffer.from(logo.data);
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b] = px.subarray(i, i + 3);
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 60 && Math.abs(lum(r, g, b) - behind) < 110) px.fill(behind < 140 ? 255 : 20, i, i + 3);
+  }
+  const mark = await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  // A faint shadow of the logo's own shape separates it from the picture without any visible patch.
+  const shade = Buffer.from(px);
+  for (let i = 0; i < shade.length; i += 4) { shade.fill(behind < 140 ? 0 : 255, i, i + 3); shade[i + 3] = Math.round(shade[i + 3] * 0.7); }
+  const halo = await sharp(shade, { raw: { width, height, channels: 4 } }).extend({ top: 12, bottom: 12, left: 12, right: 12, background: { r: 0, g: 0, b: 0, alpha: 0 } }).blur(5).png().toBuffer();
+  return [{ input: halo, left: Math.max(0, at.left - 12), top: Math.max(0, at.top - 12) }, { input: mark, ...at }];
+}
+
+/** Whether the design should be light or dark behind the logo, from the logo's black, grey and white parts. */
+export async function logoTone(client: any): Promise<'light' | 'dark'> {
+  const id = client.brand.logo || client.brand.favicon;
+  try {
+    const [m] = id ? await db()`select data from media where id = ${id} and client_id = ${client.id}` : [];
+    if (!m) return 'dark';
+    const { data } = await sharp(await cutBackground(m.data)).resize(200, 200, { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let dark = 0, light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      const l = lum(data[i], data[i + 1], data[i + 2]);
+      if (l < 110) dark++; else if (l > 190) light++;
+    }
+    return dark > light ? 'light' : 'dark';
+  } catch { return 'dark'; }
+}
+
+const ICONS = {
+  address: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z',
+  phone: 'M6.6 10.8a15 15 0 0 0 6.600 6.600l2.200-2.200c.3-.3.700-.4 1-.2 1.100.4 2.300.6 3.600.6.600 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.3.200 2.500.6 3.600.1.300 0 .7-.2 1z',
+  email: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm9 7.500L4 7.500V17h16V7.500z',
+};
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The contact strip is drawn by code, so numbers and addresses are always exact. */
+function footer(brand: any, colour: string, W: number, H: number) {
+  const items = contactItems(brand);
+  if (!items.length) return null;
+  const h = Math.round(Math.min(W, H) * 0.075);
+  const gap = 1.6; // space between entries, in font sizes
+  const chars = items.reduce((n, x) => n + x.text.length, 0);
+  const size = Math.min(h * 0.34, (W * 0.94) / (chars * 0.56 + items.length * 1.5 + (items.length - 1) * gap));
+  const widths = items.map((x) => x.text.length * size * 0.56 + size * 1.5);
+  let x = (W - widths.reduce((a, b) => a + b, 0) - (items.length - 1) * gap * size) / 2;
+  const parts = items.map((item, i) => {
+    const out = `<g transform="translate(${x},${h / 2 - size * 0.6}) scale(${(size * 1.2) / 24})"><path d="${ICONS[item.k]}" fill="#FFFFFF"/></g>
+      <text x="${x + size * 1.5}" y="${h / 2 + size * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${size}" fill="#FFFFFF">${esc(item.text)}</text>
+      ${i < items.length - 1 ? `<rect x="${x + widths[i] + (gap * size) / 2}" y="${h * 0.28}" width="1.5" height="${h * 0.44}" fill="#FFFFFF" fill-opacity="0.5"/>` : ''}`;
+    x += widths[i] + gap * size;
+    return out;
+  });
+  // The brand colour, darkened so white text stays readable.
+  const dark = /^#[0-9a-f]{6}$/i.test(colour) ? `#${[1, 3, 5].map((i) => Math.round(parseInt(colour.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, '0')).join('')}` : '#0E0A14';
+  return { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}"><rect width="${W}" height="${h}" fill="${dark}" fill-opacity="0.94"/><rect width="${W}" height="2" fill="${esc(colour || '#FFFFFF')}"/>${parts.join('')}</svg>`), left: 0, top: H - h };
+}
+
+/** Adds the real logo and contact strip to a finished design. */
+export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean }) {
+  // Mark only, but the logo file has no separable mark: the favicon is used instead.
+  const id = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
+  // With printed text the lower part belongs to the headline, so the logo stays at the top.
+  const p = text && position(client.brand).startsWith('bottom') ? position(client.brand).replace('bottom', 'top') : position(client.brand);
+  try {
+    const { width: W = 0, height: H = 0 } = await sharp(img.data).metadata();
+    const layers: OverlayOptions[] = [];
+    const strip = footer(client.brand, colour, W, H);
+    if (text) {
+      try { layers.push(...(await typesetLayers(text.copy, text.detailed, W, H, guide?.palette, strip ? Math.round(H * 0.09) : 0))); }
+      catch (e) { console.error('Text could not be printed on the image:', (e as Error).message); }
+    }
+    if (strip) layers.push(strip);
+    if (id && p !== 'none') {
+      const [m] = await db()`select data from media where id = ${id} and client_id = ${client.id}`;
+      if (m) try { layers.push(...(await logoLayers(img.data, m.data, p, W, H, guide, !!text))); }
+      catch (e) { console.error('Logo could not be added to the image:', (e as Error).message); }
+    }
+    if (!layers.length) return img;
+    return { mime: 'image/jpeg', data: await sharp(img.data).composite(layers).jpeg({ quality: 92 }).toBuffer() };
+  } catch (e) {
+    console.error('Branding could not be added to the image:', (e as Error).message);
+    return img;
+  }
+}
