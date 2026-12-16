@@ -93,7 +93,7 @@ ${block('slots', slots)}`);
 
 export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
 
-const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: the concept or visual metaphor, hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, colour codes, logos or other companies' brands in it.`;
+const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: the concept or visual metaphor, hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
 
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
   const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).

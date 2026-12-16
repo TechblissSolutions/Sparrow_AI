@@ -1,5 +1,5 @@
 // Places the client's real logo file on a generated image. The AI never redraws it.
-import sharp, { type OverlayOptions } from 'sharp';
+import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import { db } from './db';
 import type { Guide } from './guide';
 import type { Copy } from './artwork';
@@ -89,7 +89,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
     const left = Math.min(cw - 1, Math.max(0, Math.round(box[0] * cw))), top = Math.min(ch - 1, Math.max(0, Math.round(box[1] * ch)));
     source = await sharp(trimmed).extract({ left, top, width: Math.max(1, Math.min(cw - left, Math.round(box[2] * cw))), height: Math.max(1, Math.min(ch - top, Math.round(box[3] * ch))) }).trim().toBuffer();
   }
-  const logo = await sharp(source).resize(Math.round(side * (markOnly ? 0.3 : 0.4)), Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const logo = await sharp(source).resize(Math.round(side * (markOnly ? 0.3 : 0.4)), Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height } = logo.info;
   const margin = Math.round(side * 0.045);
   const spot = (where: string) => ({
@@ -173,6 +173,26 @@ function footer(brand: any, colour: string, W: number, H: number) {
   return { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}"><rect width="${W}" height="${h}" fill="${dark}" fill-opacity="0.94"/><rect width="${W}" height="2" fill="${esc(colour || '#FFFFFF')}"/>${parts.join('')}</svg>`), left: 0, top: H - h };
 }
 
+/** Models often return about 1000 px. The logo, text and strip are drawn on a larger canvas so their edges stay crisp. */
+export async function enlarge(img: { mime: string; data: Buffer }, target = Number(process.env.IMAGE_MIN_LONG_SIDE ?? 2048)) {
+  const { width = 0, height = 0 } = await sharp(img.data).metadata();
+  const long = Math.max(width, height);
+  if (!long || long >= target) return img;
+  const k = target / long;
+  return { mime: 'image/png', data: await sharp(img.data).resize(Math.round(width * k), Math.round(height * k), { kernel: 'lanczos3' }).sharpen({ sigma: 0.8 }).png().toBuffer() };
+}
+
+/** High-quality JPEG, lowered a step at a time only if the file would be too large to serve. */
+export async function encode(pipeline: Sharp) {
+  const raw = await pipeline.png().toBuffer();
+  let out = raw;
+  for (const quality of [93, 88, 82, 76]) {
+    out = await sharp(raw).jpeg({ quality, chromaSubsampling: '4:4:4', mozjpeg: true }).toBuffer();
+    if (out.length <= 3_600_000) break;
+  }
+  return out;
+}
+
 /** Adds the real logo and contact strip to a finished design. */
 export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean }) {
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
@@ -180,6 +200,7 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
   // With printed text the lower part belongs to the headline, so the logo stays at the top.
   const p = text && position(client.brand).startsWith('bottom') ? position(client.brand).replace('bottom', 'top') : position(client.brand);
   try {
+    img = await enlarge(img);
     const { width: W = 0, height: H = 0 } = await sharp(img.data).metadata();
     const layers: OverlayOptions[] = [];
     const strip = footer(client.brand, colour, W, H);
@@ -194,7 +215,7 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
       catch (e) { console.error('Logo could not be added to the image:', (e as Error).message); }
     }
     if (!layers.length) return img;
-    return { mime: 'image/jpeg', data: await sharp(img.data).composite(layers).jpeg({ quality: 92 }).toBuffer() };
+    return { mime: 'image/jpeg', data: await encode(sharp(img.data).composite(layers)) };
   } catch (e) {
     console.error('Branding could not be added to the image:', (e as Error).message);
     return img;

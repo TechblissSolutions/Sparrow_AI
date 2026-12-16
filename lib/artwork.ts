@@ -1,6 +1,8 @@
 import type { Guide } from './guide';
 // The design brief sent to the image model.
 export type Copy = { headline?: string; subline?: string; points?: string[]; cta?: string; festival?: boolean; language?: string };
+/** When the app prints the words itself, numbers and years in the scene description only tempt the model to draw them. */
+const noDigits = (t: string) => t.replace(/\b\d[\d,.:%/-]*\b/g, '').replace(/\b(calendar|date|year|poster|signboard|sign|banner|billboard|screen|dashboard|chart|graph|invoice|document|label|price tag)s?\b/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
 const clean = (s: unknown, max: number) => { const t = String(s ?? '').replace(/["\n]+/g, ' ').trim(); return t.length <= max ? t : ''; };
 
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
@@ -10,7 +12,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
   return [
     'You are an award-winning art director and graphic designer with more than 15 years of experience. Create a finished, post-ready campaign design, not a plain stock photo or a rough concept.',
     `Format: ${aspect}.`,
-    `Concept and scene: ${brief}`,
+    `SUBJECT AND SCENE (follow this exactly; it is the heart of the design): ${appText ? noDigits(brief) : brief}`,
     `Business: ${client.profile.summary ?? client.name}`,
     client.dna?.visual_style ? `Brand visual style: ${client.dna.visual_style}` : '',
     'COMPOSITION (most important): one single seamless full-bleed image that reaches all four edges. The scene itself is the background. Never place the photo inside a rectangle, card, frame, window or rounded box, and never use flat solid colour blocks, panels or split layouts.',
@@ -38,6 +40,8 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     styled ? 'The attached STYLE REFERENCE is a past post by this brand. Match its layout, typography feel, colour mood and level of finish. Do not copy its words, logo, contact details or photograph.' : '',
     ...extra,
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
+    appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
+    `Final reminder: the picture must clearly show this scene: ${appText ? noDigits(brief) : brief}`,
   ].filter(Boolean).join('\n');
 }
 

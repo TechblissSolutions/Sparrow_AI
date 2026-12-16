@@ -121,8 +121,15 @@ export async function makeImage(prompt: string, aspectRatio: string, reference?:
     ] }],
     generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...shape },
   }, Number(process.env.GEMINI_IMAGE_TIMEOUT_MS ?? 75000));
-  let r = await request({ responseFormat: { image: { aspectRatio } } });
-  if (r.status === 400) r = await request({ imageConfig: { aspectRatio } }); // older request shape
+  // Ask for a larger picture first (sharper text and logo edges), then fall back to older request shapes if the model rejects them.
+  const size = (process.env.IMAGE_SIZE ?? '2K').trim();
+  const shapes: object[] = [
+    ...(size ? [{ responseFormat: { image: { aspectRatio, imageSize: size } } }, { imageConfig: { aspectRatio, imageSize: size } }] : []),
+    { responseFormat: { image: { aspectRatio } } },
+    { imageConfig: { aspectRatio } },
+  ];
+  let r = await request(shapes[0]);
+  for (let i = 1; r.status === 400 && i < shapes.length; i++) r = await request(shapes[i]);
   if (!r.ok) fail(502, `Image service error ${r.status}: ${r.data?.error?.message ?? 'unknown'}`);
   const part = (r.data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => !p.thought && (p.inlineData || p.inline_data));
   const img = part?.inlineData ?? part?.inline_data;
