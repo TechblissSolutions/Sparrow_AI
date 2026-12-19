@@ -1,6 +1,7 @@
 import { decrypt } from './auth';
 import { fail } from './http';
 import { publicUrl } from './web';
+import { db } from './db';
 
 const GHL = () => process.env.GHL_BASE_URL || 'https://services.leadconnectorhq.com';
 
@@ -153,3 +154,37 @@ export async function scheduleBlog(client: any, post: any, version: any, image: 
   return { id: String(data.id ?? ''), url: String(data.link ?? '') };
 }
 const publicUrlOrTest = async (u: string) => (process.env.ALLOW_LOCAL_WP ? u : (await publicUrl(u)).href);
+
+
+/** Meta and GoHighLevel probe the image before posting. If it is not served as an image they drop it and post text only, so check first and refuse to schedule a post that would lose its photo. */
+export async function checkMediaUrl(url: string) {
+  if (process.env.GHL_BASE_URL) return; // tests use a local stand-in
+  for (const method of ['HEAD', 'GET']) {
+    const res = await fetch(url, { method, signal: AbortSignal.timeout(15000), redirect: 'follow' }).catch(() => null);
+    const type = res?.headers.get('content-type') ?? '';
+    if (!res?.ok || !type.startsWith('image/')) fail(502, `The image link is not reachable as an image (${method} ${res?.status ?? 'no answer'} ${type || 'no type'}), so the post would go out without its photo. Try again in a minute.`);
+    await res!.body?.cancel().catch(() => {});
+  }
+}
+
+/** GoHighLevel can fail a post after it was accepted (expired token, rejected media). Pull that back so the calendar shows Failed and the post can be rescheduled. */
+export async function syncGhlStatus() {
+  const out = { checked: 0, failed: 0 };
+  const rows = await db()`select p.id, p.external_id, c.ghl_location_id, c.ghl_token_enc from posts p join clients c on c.id = p.client_id
+    where p.status = 'scheduled' and p.external_id not in ('', 'queued', 'publishing', 'published') and p.channel <> 'blog'
+      and p.scheduled_at < now() - interval '10 minutes' and p.scheduled_at > now() - interval '3 days'
+      and c.ghl_location_id <> '' and c.ghl_token_enc <> '' order by p.scheduled_at desc limit 25`;
+  for (const r of rows) {
+    try {
+      const data = await ghl(r, 'GET', `/social-media-posting/${r.ghl_location_id}/posts/${r.external_id}`);
+      const post = data.results?.post ?? data.post ?? data.results ?? {};
+      out.checked++;
+      if (String(post.status ?? '').toLowerCase() === 'failed') {
+        const why = String(post.failedReason ?? post.error ?? post.message ?? '').slice(0, 300);
+        await db()`update posts set status = 'failed', error = ${`Publishing service could not post this: ${why || 'no reason given'}. Reconnect the account if needed, then schedule again.`} where id = ${r.id} and status = 'scheduled'`;
+        out.failed++;
+      }
+    } catch (e) { console.error('ghl status sync', r.id, e); }
+  }
+  return out;
+}

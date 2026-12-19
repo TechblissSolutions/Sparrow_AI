@@ -5,7 +5,7 @@ import { User, assertAdmin, assertClient, checkPassword, currentUser, encrypt, e
 import { trendSearch } from '@/lib/ai';
 import { PACKS, analyseBusiness, analyseVoice, buildDna, chatReply, checks, guessOwner, makeCreatives, parsePastPosts, tuneDna, writePack, LANGUAGES } from '@/lib/content';
 import { BLOG_EVERY, autopilot, createImage, getAccount, incomplete, planClient, versionImage, writePost } from '@/lib/jobs';
-import { listAccounts, markCalendar, publicAppUrl, scheduleBlog, schedulePost } from '@/lib/publish';
+import { checkMediaUrl, listAccounts, markCalendar, publicAppUrl, scheduleBlog, schedulePost, syncGhlStatus } from '@/lib/publish';
 import { readWebsite } from '@/lib/web';
 import { zoned } from '@/lib/time';
 import sharp from 'sharp';
@@ -292,7 +292,9 @@ const routes: [string, RegExp, Handler][] = [
         if (direct && account!.token_expires && new Date(account!.token_expires) < new Date(post.scheduled_at)) fail(400, 'This connection expires before the post time. Reconnect the account.');
         const appUrl = m && !direct ? publicAppUrl() : (process.env.APP_URL || '').replace(/\/$/, '');
         // Direct accounts are queued here and published by /api/publish-due.
-        result = direct ? { id: 'queued', url: '' } : await schedulePost(client, post, account, v, m ? `${appUrl}/api/media/${m.id}.jpg` : null, m ? 'image/jpeg' : '');
+        const mediaUrl = m ? `${appUrl}/api/media/${m.id}.jpg` : null;
+        if (mediaUrl && !direct) await checkMediaUrl(mediaUrl);
+        result = direct ? { id: 'queued', url: '' } : await schedulePost(client, post, account, v, mediaUrl, m ? 'image/jpeg' : '');
       }
     } catch (e) {
       await db()`update posts set status = 'failed', error = ${publicMessage(e)} where id = ${id}`;
@@ -656,7 +658,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     if (req.method === 'GET' && (path === 'cron' || path === 'publish-due')) {
       const secret = process.env.CRON_SECRET;
       if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) fail(401, 'Not allowed');
-      return NextResponse.json(path === 'cron' ? await autopilot() : await publishDue());
+      const sync = await syncGhlStatus().catch(() => null);
+      return NextResponse.json({ ...(path === 'cron' ? await autopilot() : await publishDue()), ghl_sync: sync });
     }
     const body = req.method === 'GET' ? {} : await req.json().catch(() => ({}));
     if (req.method === 'POST' && path === 'login') return NextResponse.json(await login(body));
