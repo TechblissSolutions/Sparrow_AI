@@ -632,14 +632,16 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
   const path = (await params).path.join('/');
   try {
     // Public, unguessable image links so the social networks can fetch the media.
-    const media = req.method === 'GET' && path.match(/^media\/([0-9a-f-]{36})(\.jpe?g)?$/);
+    // HEAD is allowed too: Meta and GoHighLevel probe the image with HEAD before fetching it, and a 415 there makes them drop the photo and post text only.
+    const media = (req.method === 'GET' || req.method === 'HEAD') && path.match(/^media\/([0-9a-f-]{36})(\.jpe?g)?$/);
     if (media) {
       const [m] = await db()`select mime, data from media where id = ${media[1]}`;
       if (!m) fail(404, 'Not found');
       // A .jpg link (or ?format=jpg) always returns a JPEG, which LinkedIn, Facebook and Instagram accept without fuss.
       const jpg = (!!media[2] || new URL(req.url).searchParams.get('format') === 'jpg') && m.mime !== 'image/jpeg';
       const bytes = jpg ? await sharp(m.data).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer() : m.data;
-      return new Response(new Uint8Array(bytes), { headers: { 'content-type': jpg ? 'image/jpeg' : m.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+      const headers = { 'content-type': jpg ? 'image/jpeg' : m.mime, 'content-length': String(bytes.length), 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' };
+      return new Response(req.method === 'HEAD' ? null : new Uint8Array(bytes), { headers });
     }
     // Signed by Razorpay, so it is checked on the raw body and skips the browser rules below.
     if (req.method === 'POST' && path === 'razorpay') return NextResponse.json(await razorpayWebhook(await req.text(), req.headers.get('x-razorpay-signature') ?? ''));
@@ -669,4 +671,4 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     return NextResponse.json({ error: publicMessage(e) }, { status: e instanceof HttpError ? e.status : 500 });
   }
 }
-export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };
+export { handle as GET, handle as HEAD, handle as POST, handle as PATCH, handle as DELETE };
