@@ -1,4 +1,5 @@
 import { askJson } from './ai';
+import { readBrief } from './brief';
 import { STUDIO_LANGUAGES } from './models';
 
 export const CHANNEL_RULES: Record<string, string> = {
@@ -91,14 +92,16 @@ ${block('current headlines', trends)}
 ${block('recent topics', recent)}
 ${block('slots', slots)}`);
 
-export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
+export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; headline?: string; subline?: string; support?: string; festival?: boolean; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
 
 const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: the concept or visual metaphor, hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
 
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
+  const { reading, rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
   const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).
-Return {"versions":[{"label","title","headline","body","hashtags":[],"cta","image_prompt"}]}.
-"headline" is the text set on the artwork: at most 7 words, punchy and true. "cta" is at most 4 words.
+Return {"versions":[{"label","title","headline","subline","support","body","hashtags":[],"cta","image_prompt"}]}.
+"headline" is the text set on the artwork: at most 7 words, punchy and true. "subline" is at most 12 words and "support" is one sentence of at most 12 words, both set under the headline. "cta" is at most 4 words.
+${rules}
 ${CHANNEL_RULES[post.channel] ?? ''}
 ${account ? VOICE_BY_OWNER[account.owner_type] : ''}
 ${personaLine(account, client)}
@@ -114,7 +117,7 @@ ${block('writing voice', account?.voice ?? {})}
 ${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
 ${block('current headlines', trends)}
 ${block('change request', note || 'none')}`, 0.7, true);
-  return (out.versions ?? []).slice(0, 3);
+  return (out.versions ?? []).slice(0, 3).map((v) => (reading?.goal === 'greeting' ? { ...v, festival: true, cta: '' } : v));
 }
 
 export { writeBlog } from './blog';
@@ -139,8 +142,8 @@ export const PACKS: Record<string, string> = {
   website: 'homepage headline, subheadline and CTA, About, services, Why choose us, 6 FAQs, SEO title and meta description',
   video: '3 production-ready short-video (Reel/Short) scripts, each with a 2-second hook, a shot-by-shot table (seconds, camera and framing, visual, on-screen text, voice-over), music and pacing notes, brand colour use and an end card with the call to action',
 };
-export const writePack = (client: any, kind: string, note: string) => askJson<{ markdown: string }>(
-  `Write ${PACKS[kind]}. Return {"markdown"}.\n${block('business', client.profile)}\n${block('strategy', client.strategy)}\n${block('brand DNA', client.dna)}\n${block('extra instructions', note || 'none')}`, 0.7, true);
+export const writePack = async (client: any, kind: string, note: string) => askJson<{ markdown: string }>(
+  `Write ${PACKS[kind]}. Return {"markdown"}.\n${block('business', client.profile)}\n${block('strategy', client.strategy)}\n${block('brand DNA', client.dna)}\n${(await readBrief(client, note)).rules || block('extra instructions', 'none')}`, 0.7, true);
 
 export type Dna = { voice: string; visual_style: string; pain_points: string[]; buying_triggers: string[]; do: string[]; dont: string[] };
 const DNA_SHAPE = '{"voice","visual_style","pain_points":[],"buying_triggers":[],"do":[],"dont":[]}';
@@ -165,10 +168,6 @@ export const CHANNELS: Record<string, string> = {
   facebook: 'Facebook: "primary_text" is a friendly, conversational post of at most 400 characters. At most 2 "hashtags".',
 };
 
-const OCCASION = /\b(new year|christmas|xmas|diwali|deepavali|dussehra|navratri|holi|eid|onam|pongal|baisakhi|lohri|makar sankranti|raksha ?bandhan|janmashtami|ganesh chaturthi|guru ?purab|independence day|republic day|gandhi jayanti|easter|thanksgiving)\b/i;
-/** A short brief that only names an occasion is a greeting, whichever button was pressed. */
-export const isOccasion = (brief: string) => brief.length <= 60 && OCCASION.test(brief) && !/\b(sale|offer|discount|deal|price|launch)\b/i.test(brief);
-
 /** Short labels for the services strip, made once from the offerings and then kept for every design. */
 export async function shortServices(offerings: string[]) {
   const out = await askJson<{ services: string[] }>(`Turn these offerings into at most 5 short service labels for a design footer. Each label is 1 to 3 words, at most 20 characters, a complete name that never ends mid-phrase. Use only these offerings.
@@ -186,18 +185,18 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
     reel: '3 short-video (Reel or Short) concepts of 20 to 30 seconds: {"label","headline" (the on-screen hook, <=8 words),"subline" (<=10 words),"primary_text" (the script as numbered scenes, each as "1. Visual: ... Voice: ...", separated by blank lines, 5 to 7 scenes),"hashtags":[],"cta","image_prompt" (the cover frame)}',
   }[kind];
   const channelNote = kind === 'social' && CHANNELS[channel] ? `This is for ${CHANNELS[channel]}` : '';
-  festival = festival || (kind === 'social' && isOccasion(brief));
+  const { reading, rules } = await readBrief(client, brief);
+  festival = festival || reading?.goal === 'greeting';
   const occasion = festival
     ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the occasion name, "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
     : '';
   const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.
-THE BRIEF DECIDES THE SUBJECT: every item, its headline, its words and its image_prompt must be clearly about the brief. The business information only says who is speaking; never replace the brief with a general sales post.
 ${channelNote}
 ${ART}
 ${occasion}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
-${block('brief', brief || 'Promote the main offer')}
+${rules || block('brief', 'Promote the main offer')}
 ${block('business', client.profile)}
 ${block('strategy', client.strategy)}
 ${block('brand DNA', client.dna)}`, 0.8, true);

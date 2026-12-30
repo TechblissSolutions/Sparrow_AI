@@ -1,4 +1,5 @@
 import { askJson, webSearch } from './ai';
+import { readBrief } from './brief';
 import { db } from './db';
 
 /** Phrases that make a post read as machine-written. Found ones are rewritten, never shipped. */
@@ -138,9 +139,11 @@ export async function writeBlog(client: any, post: any, trends: any[], note: str
   const sources = { competitors: results.map((r, i) => ({ n: i + 1, title: r.title, snippet: r.snippet, url: r.link })), headlines: trends };
   const facts = corpusOf(client.profile, client.strategy, client.dna, sources, note, post.topic, post.angle);
   const used = prior.slice(0, 40).map((p) => p.title);
+  const { rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
 
   const outline = await askJson<Outline>(`Plan the SEO outline for one blog article.
 Return {"seo_title","meta_description","slug","h1","hook","sections":[{"h2","h3s":[]}],"faq":[],"tags":[],"gaps":[]}.
+${rules}
 Primary keyword: ${keyword}. Other keywords: ${(post.keywords ?? []).slice(1).join(', ')}. Topic: ${post.topic}. Angle: ${post.angle}.
 Search intent first: what does someone typing the keyword need answered? Cover what the competitor results below miss ("gaps"), do not copy their structure.
 seo_title: under 60 characters, contains the keyword near the start. meta_description: 150-160 characters, contains the keyword, states the benefit, no clickbait. slug: short, keyword-led. h1: natural, contains the keyword.
@@ -151,6 +154,7 @@ ${block('competitors and headlines', sources)}`, 0.4, true);
 
   const draft = await askJson<Article>(`Write a publish-ready blog article of about ${wordsWanted} words in Markdown, following this outline.
 Return {"title","body","excerpt","image_prompt"}.
+${rules}
 ${HUMAN_RULES}
 Primary keyword: ${keyword} (use it naturally 0.8-2%: in the first 100 words, in one ## heading, in the conclusion). Other keywords: ${(post.keywords ?? []).slice(1).join(', ')}.
 Topic: ${post.topic}. Angle: ${post.angle}. Hook idea: ${outline.hook ?? ''}.
