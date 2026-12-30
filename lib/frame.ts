@@ -143,7 +143,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const onAccent = 0.299 * ar + 0.587 * ag + 0.114 * ab > 120 ? mix(base, '#000000', 0.35) : '#FFFFFF';
   const gold = (id: string, x2: number, y2: number) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${deep}"/><stop offset="0.5" stop-color="${shine}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
   const footH = Math.round(160 * u), lineH = Math.max(3, Math.round(5 * u)), footTop = H - footH;
-  layers.push({ input: svg(W, footH, `<defs><linearGradient id="f"><stop offset="0" stop-color="${mix(base, '#000000', 0.3)}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.07)}"/><stop offset="1" stop-color="${mix(base, '#000000', 0.3)}"/></linearGradient></defs><rect width="${W}" height="${footH}" fill="url(#f)"/>`), left: 0, top: footTop });
+  layers.push({ input: svg(W, footH, `<defs><linearGradient id="f"><stop offset="0" stop-color="${base}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.1)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs><rect width="${W}" height="${footH}" fill="url(#f)"/>`), left: 0, top: footTop });
   layers.push({ input: svg(W, lineH, `<defs>${gold('l', 1, 0)}</defs><rect width="${W}" height="${lineH}" fill="url(#l)"/>`), left: 0, top: footTop - lineH });
 
   // Call to action: a solid button in the accent colour.
