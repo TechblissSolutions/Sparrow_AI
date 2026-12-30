@@ -321,6 +321,10 @@ const health = await fetch(`${process.env.APP_URL}/api/health`);
 assert.deepEqual([health.status, await health.json()], [200, { ok: true }]);
 assert.equal((await fetch(`${process.env.APP_URL}/no-such-page`)).status, 404);
 ok('health check answers and unknown pages show a proper 404');
+const home = await fetch(`${process.env.APP_URL}/`, { redirect: 'manual' });
+assert.equal(home.status, 200);
+assert.ok((await home.text()).includes('ready before the festival'));
+ok('the main address shows the public home page without redirecting');
 }
 {
 const { upcoming } = await import('../lib/occasions.ts');
