@@ -1,5 +1,6 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
+import { lookOf } from './looks';
 import { artPrompt, type Copy } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
@@ -68,12 +69,13 @@ export async function writePost(client: any, post: any, note: string) {
 
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
+  copy = { ...copy, list: lookOf(copy.look)?.list };
   const colours = guide.palette ? [guide.palette.primary, guide.palette.secondary, guide.palette.accent] : await brandColours(client);
   const [ref] = client.brand.style_ref ? await db()`select mime, data from media where id = ${client.brand.style_ref} and client_id = ${client.id}` : [];
   const style = ref ? { mime: ref.mime as string, data: (ref.data as Buffer).toString('base64') } : undefined;
   const detected = await logoTone(client);
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
-  const appText = client.brand.text_mode !== 'model';
+  const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
   // The design follows the logo: a dark logo gets a light design, so the logo is used exactly as it is.
   const tone = detected;
   if (!client.brand.services?.length && client.profile?.offerings?.length) {

@@ -301,6 +301,11 @@ for (const channel of ['linkedin', 'facebook']) {
   assert.ok(t.includes('THE BRIEF DECIDES THE CONTENT') && t.includes('Read: 20% off cloud migration till 31 January'), `${channel} brief is analysed`);
   assert.ok(!t.includes('This is a greeting'), 'an offer is not treated as a greeting');
 }
+{ const r = (await diy(`clients/${d}/trending`, 'POST', {})).trending;
+  assert.equal(r.ideas.length, 6); assert.equal((await diy(`clients/${d}/trending`, 'POST', { peek: true })).trending.at, r.at);
+  const [one] = (await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', brief: r.ideas[3].brief, look: 'checklist' })).ids;
+  await diy(`creatives/${one}/image`, 'POST', { aspect: '4:5' });
+  ok('trending ideas are cached and one becomes a finished checklist design'); }
 await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', brief: 'new year 2027' });
 assert.ok(writerPrompt('Create ').includes('This is a greeting') && writerPrompt('Create ').includes('festival or occasion greeting'), 'an occasion brief is written as a greeting');
 assert.ok(writerPrompt('Write 3 clearly').includes('what the brief asks for'), 'planned posts analyse their topic');

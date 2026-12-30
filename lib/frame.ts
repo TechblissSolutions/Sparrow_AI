@@ -124,13 +124,32 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     layers.push({ input: await sharp(fill).composite([{ input: mask.png, blend: 'dest-in' }]).png().toBuffer(), left: centre(mask.w), top: y });
     y += mask.h + Math.round(34 * u);
   }
-  for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
+  const list = copy.festival ? undefined : copy.list;
+  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 4) : [];
+  for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [rows.length ? '' : support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);
     layers.push({ input: t.png, left: centre(t.w), top: y });
     y += t.h + Math.round(24 * u);
   }
-  if (cta) {
+  if (rows.length) {
+    // The list is printed by code on solid cards, so every word is exact and readable on any picture.
+    const floor = H - Math.round(370 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
+    const rowH = Math.min(Math.round((list === 'versus' ? 190 : 104) * u), Math.floor((floor - y - gap * (rows.length - 1)) / rows.length));
+    for (const [i, row] of rows.entries()) {
+      const wrong = list === 'versus' && i === 0, badge = Math.round(Math.min(rowH * 0.62, 62 * u)), pad = Math.round(24 * u);
+      const mark = list === 'number' ? '' : wrong
+        ? '<path d="M7 7l10 10M17 7L7 17"/>'
+        : '<path d="M5 12.5l4.5 4.5L19 7"/>';
+      layers.push({ input: svg(cardW, rowH, `<rect width="${cardW}" height="${rowH}" rx="${22 * u}" fill="#FFFFFF" fill-opacity="0.96"/><rect x="${pad}" y="${(rowH - badge) / 2}" width="${badge}" height="${badge}" rx="${badge / 2}" fill="${wrong ? '#C0334D' : primary}"/>${mark ? `<g transform="translate(${pad + badge * 0.2},${(rowH - badge) / 2 + badge * 0.2}) scale(${(badge * 0.6) / 24})" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${mark}</g>` : ''}`), left, top: y });
+      if (list === 'number') { const n = await fitted(String(i + 1), 'title', 30 * u, badge, badge); layers.push({ input: n.png, left: left + pad + Math.round((badge - n.w) / 2), top: y + Math.round((rowH - n.h) / 2) }); }
+      const room = cardW - badge - pad * 3;
+      const t = await fitted(row, 'strong', 32 * u, room, rowH - Math.round(20 * u), '#161222');
+      layers.push({ input: t.png, left: left + badge + pad * 2, top: y + Math.round((rowH - t.h) / 2) });
+      y += rowH + gap;
+    }
+  }
+  if (cta && !rows.length) {
     const t = await fitted(cta, 'label', 24 * u, width * 0.6, 50 * u);
     const w = t.w + Math.round(56 * u), h = t.h + Math.round(24 * u);
     layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });

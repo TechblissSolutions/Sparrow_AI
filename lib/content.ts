@@ -1,3 +1,4 @@
+import { lookOf } from './looks';
 import { askJson } from './ai';
 import { readBrief } from './brief';
 import { STUDIO_LANGUAGES } from './models';
@@ -94,7 +95,7 @@ ${block('slots', slots)}`);
 
 export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; headline?: string; subline?: string; support?: string; festival?: boolean; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
 
-const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: the concept or visual metaphor, hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
+const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: one specific, unexpected concept or visual metaphor (never a generic laptop, handshake or glowing network), hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
 
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
   const { reading, rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
@@ -176,7 +177,7 @@ ${block('offerings', offerings)}`, 0.2);
   return (Array.isArray(out.services) ? out.services : []).map((s) => String(s).trim()).filter((s) => s && s.length <= 22).slice(0, 5);
 }
 
-export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '') {
+export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '', chosen = '') {
   const shape = {
     ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',
     social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"support" (one sentence of <=12 words on what the business does for the reader),"points" (0-3 labels of <=3 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
@@ -190,17 +191,21 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const occasion = festival
     ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the greeting in Title Case (for example "Happy New Year 2027"), "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
     : '';
+  // Three options in three different styles, or all in the style that was picked.
+  const looks = festival || kind === 'email' || channel === 'reel' ? [] : lookOf(chosen) ? [chosen, chosen, chosen] : ['poster', 'photo', 'checklist'];
+  const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${lookOf(id)!.copy}`).join('\n');
   const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.
 ${channelNote}
 ${ART}
 ${occasion}
+${styles}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business.' : ''}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
 ${block('business', client.profile)}
 ${block('strategy', client.strategy)}
 ${block('brand DNA', client.dna)}`, 0.8, true);
-  return (out.items ?? []).slice(0, 3).map((x) => ({ ...x, language, festival, ...(channel ? { channel } : {}) }));
+  return (out.items ?? []).slice(0, 3).map((x, i) => ({ ...x, language, festival, ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
 }
 
 export const chatReply = (client: any, history: { role: string; body: string }[], posts: unknown) => askJson<{

@@ -312,3 +312,23 @@ button.glow:not(:disabled):hover { border-color:#fff; box-shadow:0 0 0 4px rgba(
 .site-steps p { margin:0; color:#C9B8D8; font-size:14px; }
 .site-foot { padding-top:16px; padding-bottom:24px; color:#9C89AE; font-size:13px; }
 @media (max-width:820px) { .site-hero { grid-template-columns:minmax(0,1fr); } .fan { position:relative; height:400px; } .site-steps { grid-template-columns:1fr; gap:20px; } }
+
+/* ---------- Post ideas ---------- */
+.trending { margin-bottom:22px; }
+.trending h2 { margin:0; }
+.ideas { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; margin-top:14px; }
+.template { display:flex; flex-direction:column; align-items:flex-start; gap:8px; background:#fff; border:1px solid var(--line, #E9E3EF); border-radius:16px; padding:14px; }
+.template.shimmer { height:300px; }
+.template h3 { margin:0; font-size:16px; }
+.template p { margin:0; font-size:13px; color:#5B5168; }
+.template a { font-size:12px; overflow-wrap:anywhere; }
+.template button { margin-top:auto; width:100%; justify-content:center; }
+.mini { align-self:stretch; height:104px; border-radius:11px; display:flex; flex-direction:column; justify-content:center; gap:7px; padding:0 22px; background:linear-gradient(150deg,#2B0F45,#8E22B5 60%,#D6417A); }
+.mini i { display:none; height:12px; border-radius:6px; background:rgba(255,255,255,.95); }
+.look-checklist .mini i,.look-steps .mini i { display:block; }
+.look-steps .mini i:nth-child(2) { margin-left:12px; } .look-steps .mini i:nth-child(3) { margin-left:24px; } .look-steps .mini i:nth-child(4) { margin-left:36px; }
+.look-versus .mini i:nth-child(-n+2) { display:block; height:26px; } .look-versus .mini i:first-child { background:rgba(255,255,255,.4); }
+.look-poster .mini { background:radial-gradient(circle at 50% 58%,#FBB614 0 30px,transparent 31px),linear-gradient(150deg,#3B0D2B,#C02C74 60%,#F0801E); }
+.look-photo .mini { background:radial-gradient(circle at 38% 40%,#F6D9B8 0 17px,transparent 18px),radial-gradient(ellipse at 38% 108%,#5B3A70 0 58px,transparent 59px),linear-gradient(120deg,#9FB4C8,#E7D6C4); }
+.look-question .mini { align-items:center; background:linear-gradient(115deg,#111A45 0 62%,#2F56C8 62%); }
+.look-question .mini::before { content:'?'; color:#FBB614; font:800 64px/1 var(--head); }

@@ -1,4 +1,7 @@
 'use client';
+import Trending from './Trending';
+import { LOOKS } from '@/lib/looks';
+import type { Idea } from '@/lib/trends';
 import { ask, askText, notify } from './dialog';
 import { useState } from 'react';
 import { api } from './api';
@@ -202,24 +205,28 @@ export function Studio({ data, admin, run, busy, preset }: Props & { preset?: st
   const [pending, setPending] = useState(0);
   const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
   const choose = (k: (typeof KINDS)[number]) => { setKind(k.id); setAspect(k.aspect); };
-  const image = (id: number) => api(`creatives/${id}/image`, 'POST', { aspect, reference, logo_position: logoAt, text_level: level, text_mode: textMode, ...(admin ? { model } : {}) });
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const image = (id: number, size = aspect) => api(`creatives/${id}/image`, 'POST', { aspect: size, reference, logo_position: logoAt, text_level: level, text_mode: textMode, ...(admin ? { model } : {}) });
+  const [look, setLook] = useState('');
+  const submit = (e: React.FormEvent) => { e.preventDefault(); make({ kind, brief, language, look }, aspect); };
+  const fromIdea = (x: Idea) => { setAspect('4:5'); make({ kind: 'social', brief: x.brief, language, look: x.look }, '4:5'); };
+  const make = async (body: { kind: string; brief: string; language: string; look: string }, size: string) => {
     let ids: number[] = [];
     setPending(3);
-    await run('Writing the copy', async () => { ids = (await api(`clients/${data.client.id}/creatives`, 'POST', { kind, brief, language })).ids; });
+    await run('Writing the copy', async () => { ids = (await api(`clients/${data.client.id}/creatives`, 'POST', body)).ids; });
     setPending(0);
     if (!ids.length) return;
     setPending(ids.length);
     // The copy shows up first. The images are drawn side by side and appear as they finish.
     await run('Designing the images', async () => {
-      const res = await Promise.allSettled(ids.map(image));
+      const res = await Promise.allSettled(ids.map((id) => image(id, size)));
       const bad = res.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
       if (bad) throw bad.reason;
     });
     setPending(0);
   };
   return (
+    <>
+    {allowed && <Trending clientId={data.client.id} paid={data.client.mode === 'diy'} busy={busy} create={fromIdea} />}
     <div className="split">
       {allowed ? (
         <form className="card studio-form" onSubmit={submit}>
@@ -228,6 +235,7 @@ export function Studio({ data, admin, run, busy, preset }: Props & { preset?: st
             {KINDS.map((k) => <button type="button" role="radio" aria-checked={kind === k.id} className={`chip ${kind === k.id ? 'on' : ''}`} key={k.id} onClick={() => choose(k)}>{k.label}</button>)}
           </div>
           <div className="muted">{current.hint}</div>
+          {!['festival', 'email', 'reel'].includes(kind) && <label>Style<select value={look} onChange={(e) => setLook(e.target.value)}><option value="">Mix: a different style for each option</option>{LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}: {l.hint}</option>)}</select></label>}
           <label>Brief<textarea value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={current.ph} /></label>
           {kind === 'festival' && <div className="chips">{FESTIVALS.map((f) => <button type="button" className="chip small" key={f} onClick={() => setBrief(f)}>{f}</button>)}</div>}
           <div className="grid2">
@@ -250,6 +258,7 @@ export function Studio({ data, admin, run, busy, preset }: Props & { preset?: st
         {data.creatives.map((c: any) => <CreativeCard key={c.id} c={c} data={data} allowed={allowed} run={run} busy={busy} working={busy && pending > 0 && !c.media_id} redo={() => run('Creating the image', () => image(c.id))} />)}
       </div>
     </div>
+    </>
   );
 }
 

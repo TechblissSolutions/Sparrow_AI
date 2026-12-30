@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { HttpError, fail, known, publicMessage } from '@/lib/http';
 import { User, assertAdmin, assertClient, checkPassword, currentUser, encrypt, endSession, hashPassword, startSession } from '@/lib/auth';
 import { trendSearch } from '@/lib/ai';
+import { findTrending, savedTrending } from '@/lib/trends';
 import { PACKS, analyseBusiness, analyseVoice, buildDna, chatReply, checks, guessOwner, makeCreatives, parsePastPosts, tuneDna, writePack, LANGUAGES } from '@/lib/content';
 import { BLOG_EVERY, autopilot, createImage, getAccount, incomplete, planClient, versionImage, writePost } from '@/lib/jobs';
 import { checkMediaUrl, listAccounts, markCalendar, publicAppUrl, scheduleBlog, schedulePost, syncGhlStatus } from '@/lib/publish';
@@ -355,13 +356,22 @@ const routes: [string, RegExp, Handler][] = [
     if (festival && !str(body.brief, 1000)) fail(400, 'Write the festival or occasion name in the brief');
     const language = LANGUAGES.includes(body.language) ? body.language : 'English';
     await limit(user, c);
-    const items = await charge(c, 'text', 'Studio designs', async () => { const x = await makeCreatives(c, channel === 'whatsapp' || channel === 'reel' ? channel : kind, str(body.brief, 1000), language, festival, channel); if (!x.length) incomplete(); return x; });
+    const items = await charge(c, 'text', 'Studio designs', async () => { const x = await makeCreatives(c, channel === 'whatsapp' || channel === 'reel' ? channel : kind, str(body.brief, 1000), language, festival, channel, str(body.look, 20)); if (!x.length) incomplete(); return x; });
     const made: number[] = [];
     for (const item of items) {
       const [row] = await db()`insert into creatives (client_id, kind, content) values (${id}, ${kind}, ${db().json(item as any)}) returning id`;
       made.push(row.id);
     }
     return { ids: made };
+  }],
+  ['POST', /^clients\/(\d+)\/trending$/, async ({ user, body, ids: [id] }) => {
+    const c = await getClient(user, id);
+    assertStudio(user, c);
+    if (!c.profile.summary) fail(400, 'Analyse the business first');
+    const saved = await savedTrending(id);
+    if (body.peek || (saved && !body.refresh)) return { trending: saved };
+    await limit(user, c);
+    return { trending: await charge(c, 'text', 'Post ideas', async () => { const t = await findTrending(c); if (!t.ideas.length) incomplete(); return t; }) };
   }],
   ['POST', /^creatives\/(\d+)\/image$/, async ({ user, body, ids: [id] }) => {
     const [row] = await db()`select * from creatives where id = ${id}`;
