@@ -22,6 +22,8 @@ const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 
 /** A headline typed all in small letters gets title capitals. One that already has any capital is left as written. */
 export const headlineCase = (value: string) => (/\p{Lu}/u.test(value) ? value
   : value.split(' ').map((w, i) => (i && SMALL.has(w) ? w : w.replace(/\p{L}/u, (c) => c.toUpperCase()))).join(' '));
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a: string, b: string, t: number) => { const to = rgb(b); return `#${rgb(a).map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, '0')).join('')}`; };
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}">${body}</svg>`);
 
 async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
@@ -55,6 +57,8 @@ export function frameServices(client: any): string[] {
 }
 
 const ICONS: [RegExp, string][] = [
+  [/legal|\blaw\b|title|registry|compliance/i, '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>'],
+  [/invest|finance|loan|return|wealth/i, '<path d="M4 20h16M6 17v-4M11 17V9M16 17v-6M5 9l5-4 4 3 6-5"/>'],
   [/factor|manufactur|industr|plant/i, '<path d="M3 21V10l6 4v-4l6 4V4h4l2 17z"/><path d="M7 18h2M12 18h2"/>'],
   [/warehouse|storage|logistic/i, '<path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/>'],
   [/consult|advis|legal/i, '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'],
@@ -132,43 +136,59 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });
   }
 
-  // Footer, the same on every design of this brand: a call to action, then phone, email and website.
-  const footH = Math.round(148 * u), lineH = Math.max(3, Math.round(6 * u));
-  layers.push({ input: svg(W, footH, `<rect width="${W}" height="${footH}" fill="${primary}"/>`), left: 0, top: H - footH });
-  layers.push({ input: svg(W, lineH, `<rect width="${W}" height="${lineH}" fill="${accent}"/>`), left: 0, top: H - footH - lineH });
-  const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 30 * u, W * 0.9, 50 * u);
-  layers.push({ input: action.png, left: centre(action.w), top: H - footH + Math.round(48 * u - action.h / 2) });
+  // The bottom of every design: services strip, then a call to action and the contact details. Sizes are fixed per brand.
+  const [pr, pg, pb] = rgb(primary), [ar, ag, ab] = rgb(accent);
+  const base = 0.299 * pr + 0.587 * pg + 0.114 * pb > 110 ? mix(primary, '#000000', 0.55) : primary;
+  const shine = mix(accent, '#FFFFFF', 0.45), deep = mix(accent, '#000000', 0.12);
+  const onAccent = 0.299 * ar + 0.587 * ag + 0.114 * ab > 120 ? mix(base, '#000000', 0.35) : '#FFFFFF';
+  const gold = (id: string, x2: number, y2: number) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${deep}"/><stop offset="0.5" stop-color="${shine}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
+  const footH = Math.round(160 * u), lineH = Math.max(3, Math.round(5 * u)), footTop = H - footH;
+  layers.push({ input: svg(W, footH, `<defs><linearGradient id="f"><stop offset="0" stop-color="${mix(base, '#000000', 0.3)}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.07)}"/><stop offset="1" stop-color="${mix(base, '#000000', 0.3)}"/></linearGradient></defs><rect width="${W}" height="${footH}" fill="url(#f)"/>`), left: 0, top: footTop });
+  layers.push({ input: svg(W, lineH, `<defs>${gold('l', 1, 0)}</defs><rect width="${W}" height="${lineH}" fill="url(#l)"/>`), left: 0, top: footTop - lineH });
+
+  // Call to action: a solid button in the accent colour.
+  const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 29 * u, W * 0.75, 46 * u, onAccent);
+  const pillH = Math.round(58 * u), pillW = action.w + Math.round(116 * u), pillTop = footTop + Math.round(16 * u);
+  const ax = pillW - Math.round(46 * u), ay = pillH / 2;
+  layers.push({ input: svg(pillW, pillH, `<defs>${gold('p', 1, 0)}</defs><rect width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="url(#p)"/><path d="M${ax - 10 * u} ${ay}h${22 * u}m${-9 * u} ${-8 * u}l${9 * u} ${8 * u}l${-9 * u} ${8 * u}" fill="none" stroke="${onAccent}" stroke-width="${3.4 * u}" stroke-linecap="round" stroke-linejoin="round"/>`), left: centre(pillW), top: pillTop });
+  layers.push({ input: action.png, left: centre(pillW) + Math.round(38 * u), top: pillTop + Math.round((pillH - action.h) / 2) });
+
+  // Contact details, each with its icon on a solid badge.
   const items = contactLine(client);
-  let size = 26 * u, parts: { kind: string; t: Awaited<ReturnType<typeof text>> }[] = [], total = 0;
-  const icon_ = () => Math.round(size * 1.15), pad = () => Math.round(size * 0.45), gap = () => Math.round(size * 1.6);
+  let size = 27 * u, parts: { kind: string; t: Awaited<ReturnType<typeof text>> }[] = [], total = 0;
+  const badge = () => Math.round(size * 1.6), pad = () => Math.round(size * 0.45), gap = () => Math.round(size * 1.3);
   for (;;) {
     parts = [];
     for (const [kind, value] of items) parts.push({ kind, t: await text(value, 'label', size, W * 2) });
-    total = parts.reduce((n, p) => n + icon_() + pad() + p.t.w, 0) + gap() * Math.max(0, parts.length - 1);
-    if (total <= W * 0.94 || size < 12 * u) break;
-    size *= 0.92;
+    total = parts.reduce((n, p) => n + badge() + pad() + p.t.w, 0) + gap() * Math.max(0, parts.length - 1);
+    if (total <= W * 0.95 || size < 12 * u) break;
+    size *= 0.94;
   }
   let x = centre(total);
-  const mid = H - footH + Math.round(104 * u);
-  for (const p of parts) {
-    const side = icon_();
-    layers.push({ input: svg(side, side, `<g transform="scale(${side / 24})" fill="none" stroke="${accent}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[p.kind]}</g>`), left: x, top: mid - Math.round(side / 2) });
-    layers.push({ input: p.t.png, left: x + side + pad(), top: mid - Math.round(p.t.h / 2) });
+  const mid = footTop + Math.round(116 * u);
+  for (const [i, p] of parts.entries()) {
+    const side = badge(), glyph = side * 0.58;
+    layers.push({ input: svg(side, side, `<circle cx="${side / 2}" cy="${side / 2}" r="${side / 2}" fill="${accent}"/><g transform="translate(${(side - glyph) / 2},${(side - glyph) / 2}) scale(${glyph / 24})" fill="none" stroke="${onAccent}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[p.kind]}</g>`), left: x, top: mid - Math.round(side / 2) });
+    // Words with tails (g, p, y) are set a little lower, so all entries share one baseline.
+    const tail = /[gjpqy@,]/.test(items[i][1]) ? size * 0.1 : 0;
+    layers.push({ input: p.t.png, left: x + side + pad(), top: mid - Math.round(p.t.h / 2 - tail) });
     x += side + pad() + p.t.w + gap();
+    if (i < parts.length - 1) layers.push({ input: svg(Math.max(1, 2 * u), 34 * u, `<rect width="100%" height="100%" fill="${accent}" fill-opacity="0.45"/>`), left: x - Math.round(gap() / 2), top: mid - Math.round(17 * u) });
   }
 
-  // Services strip: what the company offers.
+  // Services strip: what the company offers, each icon in a ringed medallion.
   const services = frameServices(client);
   if (services.length) {
-    const stripH = Math.round(148 * u), top = H - footH - lineH - stripH, cell = (W * 0.94) / services.length, x0 = W * 0.03;
+    const stripH = Math.round(160 * u), top = footTop - lineH - stripH, cell = (W * 0.94) / services.length, x0 = W * 0.03;
     const marks = services.map((s, i) => {
-      const cx = x0 + cell * (i + 0.5), size = 46 * u;
-      return `<g transform="translate(${cx - size / 2},${24 * u}) scale(${size / 24})" fill="none" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>${i ? `<rect x="${x0 + cell * i}" y="${30 * u}" width="${Math.max(1, 2 * u)}" height="${stripH - 60 * u}" fill="#FFFFFF" fill-opacity="0.18"/>` : ''}`;
+      const cx = x0 + cell * (i + 0.5), cy = 50 * u, r = 34 * u, size = 38 * u;
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${accent}" fill-opacity="0.12" stroke="url(#r)" stroke-width="${2.4 * u}"/><g transform="translate(${cx - size / 2},${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${shine}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>${i ? `<rect x="${x0 + cell * i}" y="${24 * u}" width="${Math.max(1, 2 * u)}" height="${stripH - 48 * u}" fill="url(#v)"/>` : ''}`;
     }).join('');
-    layers.push({ input: svg(W, stripH, `<rect width="${W}" height="${stripH}" fill="${dark}"/>${marks}`), left: 0, top });
+    layers.push({ input: svg(W, stripH, `<defs>${gold('r', 1, 1)}<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(dark, base, 0.35)}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity="0"/><stop offset="0.5" stop-color="${accent}" stop-opacity="0.55"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${stripH}" fill="url(#s)"/>${marks}`), left: 0, top });
+    layers.push({ input: svg(W, Math.max(2, 3 * u), `<defs>${gold('t', 1, 0)}</defs><rect width="100%" height="100%" fill="url(#t)"/>`), left: 0, top });
     for (const [i, s] of services.entries()) {
-      const t = await fitted(s, 'label', 22 * u, cell * 0.9, 56 * u);
-      layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(84 * u) });
+      const t = await fitted(s, 'label', 23 * u, cell * 0.92, 60 * u);
+      layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(94 * u + Math.max(0, (60 * u - t.h) / 2)) });
     }
   }
   return layers;
