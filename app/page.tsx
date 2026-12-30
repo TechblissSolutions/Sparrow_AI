@@ -3,7 +3,7 @@ import { getPricing } from '@/lib/billing';
 import { upcoming } from '@/lib/occasions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Sparrow by Techbliss', description: 'Social posts, designs and reels in your own brand, planned on one calendar.', robots: { index: true, follow: true } };
+export const metadata = { title: 'Sparrow by Techbliss', description: 'Social posts, designs and reels in your own brand, planned on one calendar.' };
 
 const STEPS = [
   ['Say what you need', 'A short brief, or one tap on the next festival.'],
