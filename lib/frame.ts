@@ -42,7 +42,7 @@ export function frameServices(client: any): string[] {
 }
 
 const ICONS: [RegExp, string][] = [
-  [/factory|manufactur|industr|plant/i, '<path d="M3 21V10l6 4v-4l6 4V4h4l2 17z"/><path d="M7 18h2M12 18h2"/>'],
+  [/factor|manufactur|industr|plant/i, '<path d="M3 21V10l6 4v-4l6 4V4h4l2 17z"/><path d="M7 18h2M12 18h2"/>'],
   [/warehouse|storage|logistic/i, '<path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/>'],
   [/consult|advis|legal/i, '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'],
   [/deal|transparen|invest|finance/i, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'],
@@ -60,6 +60,21 @@ const ICONS: [RegExp, string][] = [
   [/property|real estate|plot|warehouse|factory|interior/i, '<path d="M3 21V10l9-7 9 7v11zM9 21v-7h6v7"/>'],
 ];
 const icon = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? '<path d="M12 3l2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.200l1.100-6.200L3 9.600l6.200-.9z"/>';
+
+const CONTACT_ICONS: Record<string, string> = {
+  phone: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  place: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+};
+/** What the footer lists, in order. The business name stands in when nothing else is known. */
+export function contactLine(client: any): [string, string][] {
+  const c = client.brand?.contact ?? {};
+  const site = String(client.website ?? '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '');
+  const items = ([['phone', c.phone], ['email', c.email], ['web', site], ['place', c.address]] as [string, unknown][])
+    .map(([k, v]) => [k, clean(v, 50)] as [string, string]).filter(([, v]) => v);
+  return items.length ? items : [['web', String(client.name ?? '')]];
+}
 
 /** Where the logo goes inside the frame. */
 export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(440 * u), height: Math.round(132 * u), top: Math.round(32 * u) }; };
@@ -98,15 +113,29 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });
   }
 
-  // Footer: website and contact details on the brand colour.
-  const footH = Math.round(112 * u), lineH = Math.max(3, Math.round(6 * u));
+  // Footer, the same on every design of this brand: a call to action, then phone, email and website.
+  const footH = Math.round(148 * u), lineH = Math.max(3, Math.round(6 * u));
   layers.push({ input: svg(W, footH, `<rect width="${W}" height="${footH}" fill="${primary}"/>`), left: 0, top: H - footH });
   layers.push({ input: svg(W, lineH, `<rect width="${W}" height="${lineH}" fill="${accent}"/>`), left: 0, top: H - footH - lineH });
-  const site = String(client.website ?? '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '');
-  const contact = [site, client.brand?.contact?.email, client.brand?.contact?.phone, client.brand?.contact?.address].map((x) => String(x ?? '').trim()).filter(Boolean).join('   |   ') || String(client.name ?? '');
-  if (contact) {
-    const t = await fitted(contact, 'label', 30 * u, W * 0.93, footH * 0.6);
-    layers.push({ input: t.png, left: centre(t.w), top: H - footH + Math.round((footH - t.h) / 2) });
+  const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 30 * u, W * 0.9, 50 * u);
+  layers.push({ input: action.png, left: centre(action.w), top: H - footH + Math.round(48 * u - action.h / 2) });
+  const items = contactLine(client);
+  let size = 26 * u, parts: { kind: string; t: Awaited<ReturnType<typeof text>> }[] = [], total = 0;
+  const icon_ = () => Math.round(size * 1.15), pad = () => Math.round(size * 0.45), gap = () => Math.round(size * 1.6);
+  for (;;) {
+    parts = [];
+    for (const [kind, value] of items) parts.push({ kind, t: await text(value, 'label', size, W * 2) });
+    total = parts.reduce((n, p) => n + icon_() + pad() + p.t.w, 0) + gap() * Math.max(0, parts.length - 1);
+    if (total <= W * 0.94 || size < 12 * u) break;
+    size *= 0.92;
+  }
+  let x = centre(total);
+  const mid = H - footH + Math.round(104 * u);
+  for (const p of parts) {
+    const side = icon_();
+    layers.push({ input: svg(side, side, `<g transform="scale(${side / 24})" fill="none" stroke="${accent}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[p.kind]}</g>`), left: x, top: mid - Math.round(side / 2) });
+    layers.push({ input: p.t.png, left: x + side + pad(), top: mid - Math.round(p.t.h / 2) });
+    x += side + pad() + p.t.w + gap();
   }
 
   // Services strip: what the company offers.

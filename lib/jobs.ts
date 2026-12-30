@@ -6,6 +6,7 @@ import { brandColours } from './palette';
 import { reviewDesign } from './review';
 import { aspectFor, checks, planWeek, shortServices, writeBlog, writeVersions } from './content';
 import { db } from './db';
+import { fillContacts } from './contacts';
 import { fail } from './http';
 import { addBranding, logoNote, logoTone } from './overlay';
 import { addDays, zoned } from './time';
@@ -84,6 +85,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
       }
     } catch (e) { console.error('Service labels could not be made:', (e as Error).message); }
   }
+  if (appText) await fillContacts(client).catch((e) => console.error('Contact details could not be read:', (e as Error).message));
   const started = Date.now();
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',

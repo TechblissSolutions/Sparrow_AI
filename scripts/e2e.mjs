@@ -306,6 +306,13 @@ assert.ok(writerPrompt('Create ').includes('This is a greeting') && writerPrompt
 assert.ok(writerPrompt('Write 3 clearly').includes('what the brief asks for'), 'planned posts analyse their topic');
 assert.ok(writerPrompt('Plan the SEO outline').includes('what the brief asks for'), 'blogs analyse their topic');
 ok('every brief is analysed and leads the content on each channel');
+const { parseContacts } = await import('../lib/contactparse.ts');
+const read = parseContacts([{ text: '<a href="tel:+919689680090">Call</a>', script: false }, { text: 'const a="author@somelibrary.io";const b="acmehomes@gmail.com";', script: true }], 'https://www.acmehomes.in/', 'Acme Homes');
+assert.deepEqual(read, { phone: '+91 96896 80090', email: 'acmehomes@gmail.com' });
+await diy(`clients/${d}/marks`, 'POST', { kind: 'contact', phone: '+91 90000 11111', email: 'hi@brand.in', cta: 'Book a site visit' });
+const saved = (await diy(`clients/${d}`)).client.brand;
+assert.deepEqual([saved.contact.phone, saved.contact.cta, saved.contact_checked], ['+91 90000 11111', 'Book a site visit', true]);
+ok('contact details are read from a website, and typed ones are kept');
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);

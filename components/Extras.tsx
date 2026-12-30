@@ -149,8 +149,11 @@ export function BrandDna({ data, admin, run, busy }: Props) {
         }} /></label>
         {data.client.brand.style_ref && <button disabled={busy} onClick={() => run('Removing the style reference', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'style', remove: true }))}>Remove reference</button>}
       </div>}
-      {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving contact details', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'contact', ...f })); }}>
-        <h3>Contact strip on images</h3>
+      {admin && <form key={JSON.stringify(data.client.brand.contact ?? {})} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving contact details', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'contact', ...f })); }}>
+        <h3>Footer on every image</h3>
+        <div className="muted">Phone and email are read from your website once. Check them; what you type here is kept.</div>
+        <button type="button" disabled={busy} onClick={() => run('Reading the website', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'fetch-contact' }))}>Fetch from website</button>
+        <label>Call to action<input name="cta" maxLength={48} defaultValue={data.client.brand.contact?.cta ?? ''} placeholder="Get in touch today" /></label>
         <div className="grid">
           <label>Address or city<input name="address" maxLength={70} defaultValue={data.client.brand.contact?.address ?? ''} /></label>
           <label>Phone<input name="phone" maxLength={25} defaultValue={data.client.brand.contact?.phone ?? ''} /></label>

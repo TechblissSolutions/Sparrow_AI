@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { db } from './db';
 import { publicUrl } from './web';
 
-async function fetchPublic(input: string, max: number) {
+export async function fetchPublic(input: string, max: number) {
   let url = await publicUrl(input);
   for (let hop = 0; hop < 4; hop++) {
     const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; SparrowAI/1.0)', accept: '*/*' } });

@@ -14,6 +14,7 @@ import { addCredits, charge, costTable, getPricing, quotas, razorpay, razorpayWe
 const limitOf = (v: unknown) => { const n = Math.floor(Number(v)); return v === '' || v === null || v === undefined || !Number.isFinite(n) || n < 0 ? null : Math.min(n, 10000); };
 const quotaOf = (b: any) => ({ blogs: limitOf(b.blogs), posts: limitOf(b.posts) });
 import { findBrandMarks, storeMark } from '@/lib/brandmarks';
+import { fillContacts } from '@/lib/contacts';
 import { IMAGE_CHOICES } from '@/lib/models';
 import { ensureGuide, isHex } from '@/lib/guide';
 import { LOGO_POSITIONS } from '@/lib/overlay';
@@ -456,9 +457,17 @@ const routes: [string, RegExp, Handler][] = [
       await db()`update clients set brand = brand || ${db().json({ guide: patch })} where id = ${id}`;
       return { ok: true };
     }
+    if (body.kind === 'fetch-contact') {
+      if (!c.website) fail(400, 'Add the website first');
+      await limit(user, c);
+      const found = await fillContacts(c, true);
+      if (!found) fail(422, 'The website could not be opened');
+      return { warning: !found!.phone && !found!.email ? 'No phone or email was found on the website. Please type them in.' : `Found: ${[found!.phone, found!.email].filter(Boolean).join(', ')}. Please check it.` };
+    }
     if (body.kind === 'contact') {
-      const contact = { address: str(body.address, 70), phone: str(body.phone, 25), email: str(body.email, 50) };
-      await db()`update clients set brand = brand || ${db().json({ contact })} where id = ${id}`;
+      const contact = { address: str(body.address, 70), phone: str(body.phone, 25), email: str(body.email, 50), cta: str(body.cta, 48) };
+      // Typed details are final: the website is not read over them again.
+      await db()`update clients set brand = brand || ${db().json({ contact, contact_checked: true })} where id = ${id}`;
       return { ok: true };
     }
     if (body.kind === 'frame') {
