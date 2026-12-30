@@ -74,8 +74,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const detected = await logoTone(client);
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
   const appText = client.brand.text_mode !== 'model';
-  // The brand frame has a dark header.
-  const tone = appText ? 'dark' : detected;
+  // The design follows the logo: a dark logo gets a light design, so the logo is used exactly as it is.
+  const tone = detected;
   if (appText && !client.brand.services?.length && client.profile?.offerings?.length) {
     try {
       const services = await shortServices(client.profile.offerings);
@@ -104,7 +104,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
     } catch (e) { console.error('Redraw failed, keeping the first design:', (e as Error).message); break; }
   }
   if (!check.pass) report?.issues.push(...check.issues);
-  const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed' } : undefined);
+  const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed', tone } : undefined);
   if (img.data.length > 4_000_000) fail(502, 'The image is too large to serve. Try again.');
   const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, ${img.mime}, ${img.data}) returning id`;
   return m.id as string;

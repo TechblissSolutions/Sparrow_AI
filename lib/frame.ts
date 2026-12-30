@@ -88,7 +88,7 @@ export function contactLine(client: any): [string, string][] {
 /** Where the logo goes inside the frame. */
 export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(440 * u), height: Math.round(132 * u), top: Math.round(32 * u) }; };
 
-export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
+export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark'): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80);
@@ -97,20 +97,26 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const centre = (w: number) => Math.round((W - w) / 2);
   const width = W * 0.9;
 
-  // Dark fade at the top, so the logo and headline always read.
+  // A fade at the top, so the logo and headline always read. It is light for a dark logo and dark for a light one.
+  const light = tone === 'light';
+  const top = light ? '#FAF8F4' : dark;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(primary.slice(i, i + 2), 16));
+  const ink = 0.299 * r + 0.587 * g + 0.114 * b < 120 ? primary : dark;
   const fade = Math.round(H * 0.4);
-  layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${dark}" stop-opacity="0.82"/><stop offset="1" stop-color="${dark}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
+  layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${top}" stop-opacity="0.82"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
 
   const box = frameLogoBox(W, H);
   let y = box.top + box.height + Math.round(44 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
     const mask = await fitted(headline, 'title', 76 * u, width, (headline.length <= 22 ? 125 : 215) * u);
-    const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${accent}"/><stop offset="0.5" stop-color="#FFD978"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
+    // On a dark header: a gold gradient from the accent. On a light one: the brand's own dark colour.
+    const stops = light ? [ink, ink, ink] : [accent, '#FFD978', accent];
+    const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${stops[0]}"/><stop offset="0.5" stop-color="${stops[1]}"/><stop offset="1" stop-color="${stops[2]}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
     layers.push({ input: await sharp(fill).composite([{ input: mask.png, blend: 'dest-in' }]).png().toBuffer(), left: centre(mask.w), top: y });
     y += mask.h + Math.round(34 * u);
   }
-  for (const [value, face, size, colour] of [[subline, 'strong', 32, '#FFFFFF'], [support, 'body', 27, '#E4E0EC']] as const) {
+  for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);
     layers.push({ input: t.png, left: centre(t.w), top: y });

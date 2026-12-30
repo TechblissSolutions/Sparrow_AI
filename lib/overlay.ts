@@ -90,7 +90,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   // Whole logo with its motto, or only the symbol and name? The motto stays only if it would still be readable at this size.
   const fullScale = frame ? Math.min(frame.width / cw, frame.height / ch) : Math.min((side * 0.4) / cw, (side * 0.16) / ch);
   const readable = !hasMotto || guide!.logo.tagline_ratio * ch * fullScale >= side * 0.012;
-  const markOnly = hasMotto && (guide!.logo_use === 'mark' || (guide!.logo_use === 'auto' && !readable));
+  const markOnly = hasMotto && (guide!.logo_use === 'mark' || (!frame && guide!.logo_use === 'auto' && !readable));
   let source = trimmed;
   if (markOnly && box) {
     const left = Math.min(cw - 1, Math.max(0, Math.round(box[0] * cw))), top = Math.min(ch - 1, Math.max(0, Math.round(box[1] * ch)));
@@ -121,8 +121,10 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   }
 
   const under = (await sharp(await sharp(art).extract({ ...at, width, height }).toBuffer()).removeAlpha().stats()).channels;
-  const behind = frame ? 20 : lum(under[0].mean, under[1].mean, under[2].mean);
-  // The logo's own colours are never changed, except a black, grey or white logo that would vanish: it is switched as a whole.
+  const behind = lum(under[0].mean, under[1].mean, under[2].mean);
+  // Inside the brand frame the logo goes on exactly as it is: the design's light or dark theme is chosen to suit it.
+  if (frame) return [{ input: await sharp(logo.data, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
+  // Outside the frame its colours are kept too, except a black, grey or white logo that would vanish: it is switched as a whole.
   const px = Buffer.from(logo.data);
   let solid = 0, neutral = 0, faint = 0;
   for (let i = 0; i < px.length; i += 4) {
@@ -132,18 +134,13 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
     if (Math.max(r, g, b) - Math.min(r, g, b) < 60) neutral++;
     if (Math.abs(lum(r, g, b) - behind) < 70) faint++;
   }
-  const hard = solid > 0 && faint / solid > (frame ? 0.12 : 0.25);
+  const hard = solid > 0 && faint / solid > 0.25;
   if (hard && neutral / solid > 0.98) {
     for (let i = 0; i < px.length; i += 4) px.fill(behind < 140 ? 255 : 20, i, i + 3);
     return [{ input: await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
   }
   const mark = await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
   if (!hard) return [{ input: mark, ...at }];
-  // On the frame's dark header the logo is blended in, without a box: its dark parts turn white and its bright colours stay.
-  if (frame && behind < 140) {
-    for (let i = 0; i < px.length; i += 4) if (lum(px[i], px[i + 1], px[i + 2]) < behind + 75 && Math.max(px[i], px[i + 1], px[i + 2]) < 170) px.fill(255, i, i + 3);
-    return [{ input: await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
-  }
   // Only when a coloured logo is hard to see: a faint shadow of its own shape, without any visible patch.
   const shade = Buffer.from(px);
   for (let i = 0; i < shade.length; i += 4) { shade.fill(behind < 140 ? 255 : 0, i, i + 3); shade[i + 3] = Math.round(shade[i + 3] * 0.55); }
@@ -218,7 +215,7 @@ export async function encode(pipeline: Sharp) {
 }
 
 /** Adds the branding to a finished design: the full brand frame, or only logo and contact strip when the AI drew the words. */
-export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean }) {
+export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean; tone?: 'light' | 'dark' }) {
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
   const id = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
   const p = position(client.brand);
@@ -227,7 +224,7 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
     const { width: W = 0, height: H = 0 } = await sharp(img.data).metadata();
     const layers: OverlayOptions[] = [];
     if (text) {
-      try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette))); }
+      try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette, text.tone))); }
       catch (e) { console.error('The brand frame could not be drawn:', (e as Error).message); }
     } else {
       const strip = footer(client.brand, colour, W, H);
