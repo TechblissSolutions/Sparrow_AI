@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { api } from './api';
 import { IMAGE_MODELS, STUDIO_LANGUAGES } from '@/lib/models';
 import Tilt from './Tilt';
+import Icon from './Icon';
+import CountUp from './CountUp';
 import Occasions from './Occasions';
 import Reel from './Reel';
 import { Fun, Skeletons } from './Waiting';
@@ -49,24 +51,22 @@ export function Overview({ data, admin, run, busy, go, start }: Props & { go: (t
   const recent = data.creatives.filter((c: any) => c.media_id).slice(0, 6);
   return (
     <>
-      <div className="hero">
-        <div><h2>What would you like to create?</h2><div className="muted">Pick one. Sparrow writes it and designs it in your brand colours and logo.</div></div>
-      </div>
-      {(admin || data.client.mode === 'diy' || data.client.strategy?.client_studio === true) && <Occasions data={data} run={run} busy={busy} done={() => go('Studio')} />}
+      <Occasions data={data} run={run} busy={busy} done={() => go('Studio')} allowed={admin || data.client.mode === 'diy' || data.client.strategy?.client_studio === true} />
       <div className="tiles">
-        {KINDS.map((k) => <Tilt key={k.id} max={8}><button className="tile" onClick={() => start(k.id)}><b>{k.label}</b><span>{k.hint}</span></button></Tilt>)}
-        <Tilt max={8}><button className="tile alt" onClick={() => start('plan')}><b>Plan the week</b><span>Posts and blogs on a calendar</span></button></Tilt>
-      </div>
-      <div className="stats">
-        {stats.map(([label, n, tab]) => (
-          <Tilt key={label} max={12}><button className="stat" onClick={() => go(tab)}><span className="num">{n}</span><span>{label}</span></button></Tilt>
+        {[...KINDS, { id: 'plan', label: 'Plan the week', hint: 'Posts and blogs on a calendar' }].map((k) => (
+          <Tilt key={k.id}><button className={`tile k-${k.id}`} onClick={() => start(k.id)}><i><Icon name={k.id} size={20} /></i><b>{k.label}</b><span>{k.hint}</span></button></Tilt>
         ))}
       </div>
+      <div className="pipeline">
+        {stats.map(([label, n, tab]) => <button key={label} onClick={() => go(tab)}><span className="num"><CountUp to={n} /></span><span>{label}</span></button>)}
+      </div>
+      {recent.length > 0 && <div className="card"><div className="row between"><h2>Recent designs</h2><button onClick={() => go('Studio')}>Open Studio</button></div>
+        <div className="strip">{recent.map((c: any) => <button key={c.id} className="thumb" onClick={() => go('Studio')}><img src={`/api/media/${c.media_id}`} alt={c.content.headline ?? 'Design'} /></button>)}</div></div>}
       <div className="grid">
-        <div className="card"><div className="row between"><h2>Getting set up</h2><span className="tag approved">{done} of {steps.length}</span></div>
+        {done < steps.length && <div className="card"><div className="row between"><h2>Getting set up</h2><span className="tag approved">{done} of {steps.length}</span></div>
           <div className="meter"><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>
           {steps.map(([label, ok, tab]) => <button key={label} className={`check ${ok ? 'ok' : ''}`} onClick={() => go(tab)}><span aria-hidden>{ok ? '✓' : '○'}</span>{label}</button>)}
-        </div>
+        </div>}
         <div className="card"><h2>Next 7 days</h2>
           {week.length ? week.map((p: any) => <div key={p.id} className="line"><b>{new Date(p.scheduled_at).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.client.timezone })}</b> {p.channel}: {p.topic}</div>)
             : <><p className="muted">Nothing planned for the coming week.</p><button className="primary" onClick={() => start('plan')}>Plan the week</button></>}
@@ -81,8 +81,6 @@ export function Overview({ data, admin, run, busy, go, start }: Props & { go: (t
         </div>
         <div className="card"><h2>Did you know?</h2><Fun every={12000} /></div>
       </div>
-      {recent.length > 0 && <div className="card"><div className="row between"><h2>Recent designs</h2><button onClick={() => go('Studio')}>Open Studio</button></div>
-        <div className="strip">{recent.map((c: any) => <button key={c.id} className="thumb" onClick={() => go('Studio')}><img src={`/api/media/${c.media_id}`} alt={c.content.headline ?? 'Design'} /></button>)}</div></div>}
     </>
   );
 }

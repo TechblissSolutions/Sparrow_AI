@@ -1,6 +1,7 @@
 'use client';
 import { ask, askText } from './dialog';
 import Reel from './Reel';
+import Icon from './Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, jobSignal } from './api';
 import { BrandDna, Chat, Overview, Studio } from './Extras';
@@ -68,13 +69,13 @@ export default function Workspace({ id, admin }: { id: number; admin: boolean })
       {diy && <span className="tag approved">{data.client.credits} credits</span>}
       <div className="muted">{[data.client.website, `Times shown in ${data.client.timezone}`].filter(Boolean).join(' · ')}</div>
       <nav className="tabs" role="tablist">
-        {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+        {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}><Icon name={t} />{t}</button>)}
       </nav>
       {busy && hide && <button className="working-chip" onClick={() => setHide(false)}>● Working: {msg.replace(/…$/, '')} · show</button>}
       </aside>
       {busy && <Waiting label={msg} startedAt={startedAt} hidden={hide} setHidden={setHide} onStop={() => stop.current?.abort()} />}
       <section className="stage" key={tab}>
-      {msg && !busy && <div className="notice" role="status">{msg}</div>}
+      {msg && !busy && <div className="notice" role="status" key={msg}><span>{msg}</span><button aria-label="Dismiss" onClick={() => setMsg('')}>×</button></div>}
       {tab === 'Home' && <Overview {...props} go={setTab} start={(k: string) => { setPreset(k); setTab(k === 'plan' ? 'Calendar' : 'Studio'); }} />}
       {tab === 'Studio' && <Studio {...props} preset={preset} />}
       {tab === 'Chat' && <Chat {...props} />}
@@ -98,6 +99,11 @@ function Calendar({ data, admin, run, busy }: Props) {
   const [week, setWeek] = useState(monday(first ? parts(first.scheduled_at, tz).date : today));
   const [open, setOpen] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
+  // The picture shown on a calendar entry: the approved design, or the first one written.
+  const art = (p: any) => {
+    const mine = data.versions.filter((v: any) => v.post_id === p.id && v.media_id);
+    return (mine.find((v: any) => v.id === p.selected_version_id) ?? mine[0])?.media_id;
+  };
   const [clearing, setClearing] = useState(false);
   const [clearDay, setClearDay] = useState(today);
   const clear = async (scope: 'day' | 'week' | 'all', what: string) => await ask(`Remove all unscheduled posts ${what}? This cannot be undone.`, { title: 'Reset calendar', ok: 'Remove posts', danger: true })
@@ -193,12 +199,13 @@ function Calendar({ data, admin, run, busy }: Props) {
           const date = shift(week, i);
           const items = data.posts.filter((p: any) => parts(p.scheduled_at, tz).date === date);
           return (
-            <section className="day" key={d}>
+            <section className={`day ${date === today ? 'today' : ''}`} key={d}>
               <header>{d} {pretty(date)}</header>
               {items.map((p: any) => (
-                <button className="item" key={p.id} onClick={() => setOpen(p.id)} aria-pressed={open === p.id}>
-                  <b>{p.channel} · {parts(p.scheduled_at, tz).time}</b>
-                  {p.topic}<br /><span className={`tag ${p.status}`}>{STATUS[p.status]}</span>
+                <button className={`item ch-${p.channel}`} key={p.id} onClick={() => setOpen(p.id)} aria-pressed={open === p.id}>
+                  {art(p) && <img src={`/api/media/${art(p)}`} alt="" loading="lazy" />}
+                  <b><Icon name={p.channel} size={14} />{p.channel} <time>{parts(p.scheduled_at, tz).time}</time></b>
+                  <em>{p.topic}</em><span className={`tag ${p.status}`}>{STATUS[p.status]}</span>
                 </button>
               ))}
             </section>

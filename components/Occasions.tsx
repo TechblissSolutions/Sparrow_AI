@@ -6,11 +6,10 @@ import { upcoming, type Occasion } from '@/lib/occasions';
 type Run = (label: string, job: () => Promise<unknown>) => Promise<void>;
 const when = (o: Occasion) => (o.days === 0 ? 'is today' : o.days === 1 ? 'is tomorrow' : `is in ${o.days} days`);
 
-/** "New Year is in 2 days. Want posts?" One click writes three greetings and designs them. */
-export default function Occasions({ data, run, busy, done }: { data: any; run: Run; busy: boolean; done: () => void }) {
+/** The top of Home: the next occasion as a tear-off calendar page, one click from finished posts. */
+export default function Occasions({ data, run, busy, done, allowed }: { data: any; run: Run; busy: boolean; done: () => void; allowed: boolean }) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: data.client.timezone }).format(new Date());
   const list = upcoming(today).slice(0, 3);
-  if (!list.length) return null;
   const create = async (o: Occasion) => {
     if (!(await ask(`Create 3 ${o.name} posts with designs? This uses your text and image credits.`, { title: `${o.name} posts`, ok: 'Create posts' }))) return;
     run(`Creating ${o.name} posts`, async () => {
@@ -24,15 +23,23 @@ export default function Occasions({ data, run, busy, done }: { data: any; run: R
       if (failed.length) throw new Error(`${failed.length} design(s) failed. ${failed[0]}`);
     });
   };
+  const next = allowed ? list[0] : undefined;
+  const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { ...o, timeZone: 'UTC' });
   return (
-    <div className="card">
-      <h2>Coming up</h2>
-      {list.map((o) => (
-        <div key={o.date + o.name} className="row between" style={{ marginTop: 8 }}>
-          <span><b>{o.name}</b> {when(o)} <span className="muted">({new Date(`${o.date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })})</span></span>
-          <button className={o.days <= 7 ? 'primary' : ''} disabled={busy} onClick={() => create(o)}>Create posts</button>
-        </div>
-      ))}
+    <div className="stagehead">
+      <div className="stagehead-copy">
+        <h2>{next ? <>{next.name} {when(next)}</> : 'What are we making today?'}</h2>
+        <p>{next ? 'Get three greetings in your brand, designed and ready to review.' : 'Pick a format below. Sparrow writes it and designs it in your brand.'}</p>
+        {next && <button className="glow" disabled={busy} onClick={() => create(next)}>Create posts</button>}
+        {allowed && list.length > 1 && <div className="later">
+          {list.slice(1).map((o) => <button key={o.date + o.name} disabled={busy} onClick={() => create(o)} title={`Create ${o.name} posts`}><b>{o.name}</b> {day(o.date, { day: 'numeric', month: 'short' })}</button>)}
+        </div>}
+      </div>
+      {next && <div className="leaf" aria-hidden>
+        <span>{day(next.date, { month: 'long' })}</span>
+        <b>{day(next.date, { day: 'numeric' })}</b>
+        <span>{day(next.date, { weekday: 'long' })}</span>
+      </div>}
     </div>
   );
 }
