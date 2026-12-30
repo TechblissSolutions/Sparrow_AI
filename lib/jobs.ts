@@ -4,7 +4,7 @@ import { artPrompt, type Copy } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { reviewDesign } from './review';
-import { aspectFor, checks, planWeek, writeBlog, writeVersions } from './content';
+import { aspectFor, checks, planWeek, shortServices, writeBlog, writeVersions } from './content';
 import { db } from './db';
 import { fail } from './http';
 import { addBranding, logoNote, logoTone } from './overlay';
@@ -75,6 +75,15 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const appText = client.brand.text_mode !== 'model';
   // The brand frame has a dark header.
   const tone = appText ? 'dark' : detected;
+  if (appText && !client.brand.services?.length && client.profile?.offerings?.length) {
+    try {
+      const services = await shortServices(client.profile.offerings);
+      if (services.length) {
+        await db()`update clients set brand = brand || ${db().json({ services })} where id = ${client.id}`;
+        client.brand = { ...client.brand, services };
+      }
+    } catch (e) { console.error('Service labels could not be made:', (e as Error).message); }
+  }
   const started = Date.now();
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',

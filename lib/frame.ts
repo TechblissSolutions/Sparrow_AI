@@ -15,7 +15,8 @@ const FACES = {
   other: { family: 'Poppins Bold', file: font('Poppins_700Bold.ttf') },
 };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const clean = (v: unknown, max: number) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, ''); };
+// AI text often carries special hyphens and spaces that the brand fonts cannot draw.
+const clean = (v: unknown, max: number) => { const t = String(v ?? '').replace(/[\u2010-\u2012\u2212]/g, '-').replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim(); return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, ''); };
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}">${body}</svg>`);
 
 async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
@@ -35,11 +36,17 @@ async function fitted(value: string, face: keyof typeof FACES, size: number, wid
 /** The services shown in the strip: the ones typed in Settings, else what the business analysis found. */
 export function frameServices(client: any): string[] {
   const typed = client.brand?.services;
-  const list = Array.isArray(typed) && typed.length ? typed : client.profile?.offerings ?? [];
+  // Offerings are only used as they are when they are already short: a cut-off name is worse than none.
+  const list = Array.isArray(typed) && typed.length ? typed : (client.profile?.offerings ?? []).filter((s: unknown) => String(s).length <= 22);
   return list.map((s: unknown) => clean(s, 26)).filter(Boolean).slice(0, 5);
 }
 
 const ICONS: [RegExp, string][] = [
+  [/factory|manufactur|industr|plant/i, '<path d="M3 21V10l6 4v-4l6 4V4h4l2 17z"/><path d="M7 18h2M12 18h2"/>'],
+  [/warehouse|storage|logistic/i, '<path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/>'],
+  [/consult|advis|legal/i, '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'],
+  [/deal|transparen|invest|finance/i, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'],
+  [/commercial|office|space|shop/i, '<path d="M5 21V3h14v18zM9 7h2M13 7h2M9 11h2M13 11h2M10 21v-5h4v5"/>'],
   [/crm|customer|contact|lead/i, '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>'],
   [/funnel|sales|pipeline/i, '<path d="M3 4h18l-7 8v7l-4-2v-5z"/>'],
   [/mail|sms|message|whatsapp|chat/i, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
@@ -55,7 +62,7 @@ const ICONS: [RegExp, string][] = [
 const icon = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? '<path d="M12 3l2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.200l1.100-6.200L3 9.600l6.200-.9z"/>';
 
 /** Where the logo goes inside the frame. */
-export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(320 * u), height: Math.round(92 * u), top: Math.round(40 * u) }; };
+export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(440 * u), height: Math.round(132 * u), top: Math.round(32 * u) }; };
 
 export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;

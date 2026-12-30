@@ -165,6 +165,18 @@ export const CHANNELS: Record<string, string> = {
   facebook: 'Facebook: "primary_text" is a friendly, conversational post of at most 400 characters. At most 2 "hashtags".',
 };
 
+const OCCASION = /\b(new year|christmas|xmas|diwali|deepavali|dussehra|navratri|holi|eid|onam|pongal|baisakhi|lohri|makar sankranti|raksha ?bandhan|janmashtami|ganesh chaturthi|guru ?purab|independence day|republic day|gandhi jayanti|easter|thanksgiving)\b/i;
+/** A short brief that only names an occasion is a greeting, whichever button was pressed. */
+export const isOccasion = (brief: string) => brief.length <= 60 && OCCASION.test(brief) && !/\b(sale|offer|discount|deal|price|launch)\b/i.test(brief);
+
+/** Short labels for the services strip, made once from the offerings and then kept for every design. */
+export async function shortServices(offerings: string[]) {
+  const out = await askJson<{ services: string[] }>(`Turn these offerings into at most 5 short service labels for a design footer. Each label is 1 to 3 words, at most 20 characters, a complete name that never ends mid-phrase. Use only these offerings.
+Return {"services":[]}.
+${block('offerings', offerings)}`, 0.2);
+  return (Array.isArray(out.services) ? out.services : []).map((s) => String(s).trim()).filter((s) => s && s.length <= 22).slice(0, 5);
+}
+
 export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '') {
   const shape = {
     ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',
@@ -174,11 +186,13 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
     reel: '3 short-video (Reel or Short) concepts of 20 to 30 seconds: {"label","headline" (the on-screen hook, <=8 words),"subline" (<=10 words),"primary_text" (the script as numbered scenes, each as "1. Visual: ... Voice: ...", separated by blank lines, 5 to 7 scenes),"hashtags":[],"cta","image_prompt" (the cover frame)}',
   }[kind];
   const channelNote = kind === 'social' && CHANNELS[channel] ? `This is for ${CHANNELS[channel]}` : '';
+  festival = festival || (kind === 'social' && isOccasion(brief));
   const occasion = festival
     ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the occasion name, "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
     : '';
   const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.
+THE BRIEF DECIDES THE SUBJECT: every item, its headline, its words and its image_prompt must be clearly about the brief. The business information only says who is speaking; never replace the brief with a general sales post.
 ${channelNote}
 ${ART}
 ${occasion}

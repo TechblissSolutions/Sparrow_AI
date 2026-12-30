@@ -96,7 +96,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
     const left = Math.min(cw - 1, Math.max(0, Math.round(box[0] * cw))), top = Math.min(ch - 1, Math.max(0, Math.round(box[1] * ch)));
     source = await sharp(trimmed).extract({ left, top, width: Math.max(1, Math.min(cw - left, Math.round(box[2] * cw))), height: Math.max(1, Math.min(ch - top, Math.round(box[3] * ch))) }).trim().toBuffer();
   }
-  const logo = await sharp(source).resize(frame?.width ?? Math.round(side * (markOnly ? 0.3 : 0.4)), frame?.height ?? Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: !frame }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const logo = await sharp(source).resize(frame?.width ?? Math.round(side * (markOnly ? 0.3 : 0.4)), frame?.height ?? Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: !frame }).sharpen(frame && fullScale > 1 ? { sigma: 0.8 } : { sigma: 0.3 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height } = logo.info;
   const margin = Math.round(side * 0.045);
   const spot = (where: string) => ({

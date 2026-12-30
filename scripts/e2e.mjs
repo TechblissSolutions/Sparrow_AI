@@ -294,6 +294,9 @@ assert.ok(Math.abs(foot[0] - 0x11) < 12 && Math.abs(foot[1] - 0x22) < 12 && Math
 await diy(`clients/${d}/marks`, 'POST', { kind: 'frame', services: 'CRM, Funnels, Booking', about: 'Sample about line' });
 assert.deepEqual((await diy(`clients/${d}`)).client.brand.services, ['CRM', 'Funnels', 'Booking']);
 ok('every design gets the brand frame: headline, services and footer in the brand colours');
+const greet = await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', brief: 'new year 2027' });
+assert.ok(JSON.stringify(greet).length > 0 && calls.some((x) => JSON.stringify(x).includes('festival or occasion greeting for the occasion named')), 'an occasion brief is written as a greeting');
+ok('a brief that only names an occasion becomes a greeting');
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);
