@@ -28,7 +28,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `BRAND THEME (the same on every design of this brand): premium 3D hero art on a ${tone === 'light' ? 'bright, pale, airy background (ivory and soft tints of the brand colours)' : 'deep, dark background in the brand colours'}, glossy glass and metallic materials, ${tone === 'light' ? 'clean soft daylight' : 'glowing rim light'}, soft bokeh and a subtle reflective floor. One striking central visual that explains the subject at a glance. Never a plain stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. Place the whole hero visual, centred, between 34% and 78% of the height. Keep the top third and the bottom fifth plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
+      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. Place the whole hero visual, centred, between 34% and 72% of the height. Keep the top third and the bottom quarter plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,

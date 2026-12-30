@@ -76,7 +76,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const appText = client.brand.text_mode !== 'model';
   // The design follows the logo: a dark logo gets a light design, so the logo is used exactly as it is.
   const tone = detected;
-  if (appText && !client.brand.services?.length && client.profile?.offerings?.length) {
+  if (!client.brand.services?.length && client.profile?.offerings?.length) {
     try {
       const services = await shortServices(client.profile.offerings);
       if (services.length) {
@@ -85,7 +85,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
       }
     } catch (e) { console.error('Service labels could not be made:', (e as Error).message); }
   }
-  if (appText) await fillContacts(client).catch((e) => console.error('Contact details could not be read:', (e as Error).message));
+  await fillContacts(client).catch((e) => console.error('Contact details could not be read:', (e as Error).message));
   const started = Date.now();
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',

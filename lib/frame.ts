@@ -136,60 +136,76 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });
   }
 
-  // The bottom of every design: services strip, then a call to action and the contact details. Sizes are fixed per brand.
+  layers.push(...(await footerLayers(client, W, H, palette)));
+  return layers;
+}
+
+/** The footer of a brand: the same on every one of its designs, built only from saved brand details, never from the post. */
+export async function footerLayers(client: any, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
+  const u = Math.min(W, H * 0.8) / 1080;
+  const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
+  const layers: OverlayOptions[] = [];
+  const centre = (w: number) => Math.round((W - w) / 2);
   const [pr, pg, pb] = rgb(primary), [ar, ag, ab] = rgb(accent);
   const base = 0.299 * pr + 0.587 * pg + 0.114 * pb > 110 ? mix(primary, '#000000', 0.55) : primary;
   const shine = mix(accent, '#FFFFFF', 0.45), deep = mix(accent, '#000000', 0.12);
   const onAccent = 0.299 * ar + 0.587 * ag + 0.114 * ab > 120 ? mix(base, '#000000', 0.35) : '#FFFFFF';
   const gold = (id: string, x2: number, y2: number) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${deep}"/><stop offset="0.5" stop-color="${shine}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
-  const footH = Math.round(160 * u), lineH = Math.max(3, Math.round(5 * u)), footTop = H - footH;
-  layers.push({ input: svg(W, footH, `<defs><linearGradient id="f"><stop offset="0" stop-color="${base}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.1)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs><rect width="${W}" height="${footH}" fill="url(#f)"/>`), left: 0, top: footTop });
-  layers.push({ input: svg(W, lineH, `<defs>${gold('l', 1, 0)}</defs><rect width="${W}" height="${lineH}" fill="url(#l)"/>`), left: 0, top: footTop - lineH });
+  const services = frameServices(client);
+
+  // Two parabolas, both highest in the middle: one opens the services band, one the contact band.
+  const bandH = Math.round((services.length ? 300 : 168) * u), rise = (services.length ? 44 : 22) * u, low = 22 * u, footH = Math.round(168 * u);
+  const above = Math.round(54 * u), height = bandH + above, top = H - height, footTop = height - footH;
+  const curve = (y: number, depth: number) => `M0 ${y + depth}Q${W / 2} ${y - depth} ${W} ${y + depth}`;
+  const area = (y: number, depth: number) => `${curve(y, depth)}V${height}H0Z`;
+  const line = (d: string, width: number, opacity = 1) => `<path d="${d}" fill="none" stroke="url(#g)" stroke-width="${width}" stroke-opacity="${opacity}"/>`;
+  const at = (x: number) => above + rise * (2 * x / W - 1) ** 2;
+  const cell = (W * 0.94) / Math.max(1, services.length), x0 = W * 0.03;
+  const medals = services.map((s, i) => {
+    const cx = x0 + cell * (i + 0.5), cy = at(cx), r = 36 * u, size = 40 * u;
+    return `<circle cx="${cx}" cy="${cy}" r="${r + 7 * u}" fill="${accent}" fill-opacity="0.22"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${mix(dark, base, 0.5)}" stroke="url(#g)" stroke-width="${3 * u}"/><g transform="translate(${cx - size / 2},${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${shine}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>`;
+  }).join('');
+  const upper = services.length
+    ? `<path d="${area(above, rise)}" fill="url(#s)"/>${line(curve(above - 11 * u, rise), 1.5 * u, 0.55)}${line(curve(above, rise), 5 * u)}${medals}`
+    : '';
+  layers.push({
+    input: svg(W, height, `<defs>${gold('g', 1, 0)}<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(dark, base, 0.4)}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="f"><stop offset="0" stop-color="${base}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.1)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>${upper}<path d="${area(footTop, low)}" fill="url(#f)"/>${line(curve(footTop - 9 * u, low), 1.5 * u, 0.55)}${line(curve(footTop, low), 4 * u)}`),
+    left: 0, top,
+  });
+  for (const [i, s] of services.entries()) {
+    const cx = x0 + cell * (i + 0.5);
+    const t = await fitted(s, 'label', 22 * u, cell * 0.9, 54 * u);
+    layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: top + Math.round(at(cx) + 48 * u) });
+  }
 
   // Call to action: a solid button in the accent colour.
-  const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 29 * u, W * 0.75, 46 * u, onAccent);
-  const pillH = Math.round(58 * u), pillW = action.w + Math.round(116 * u), pillTop = footTop + Math.round(16 * u);
-  const ax = pillW - Math.round(46 * u), ay = pillH / 2;
+  const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 28 * u, W * 0.7, 44 * u, onAccent);
+  const pillH = Math.round(56 * u), pillW = action.w + Math.round(112 * u), pillTop = H - Math.round(150 * u);
+  const ax = pillW - Math.round(44 * u), ay = pillH / 2;
   layers.push({ input: svg(pillW, pillH, `<defs>${gold('p', 1, 0)}</defs><rect width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="url(#p)"/><path d="M${ax - 10 * u} ${ay}h${22 * u}m${-9 * u} ${-8 * u}l${9 * u} ${8 * u}l${-9 * u} ${8 * u}" fill="none" stroke="${onAccent}" stroke-width="${3.4 * u}" stroke-linecap="round" stroke-linejoin="round"/>`), left: centre(pillW), top: pillTop });
-  layers.push({ input: action.png, left: centre(pillW) + Math.round(38 * u), top: pillTop + Math.round((pillH - action.h) / 2) });
+  layers.push({ input: action.png, left: centre(pillW) + Math.round(36 * u), top: pillTop + Math.round((pillH - action.h) / 2) });
 
   // Contact details, each with its icon on a solid badge.
   const items = contactLine(client);
-  let size = 27 * u, parts: { kind: string; t: Awaited<ReturnType<typeof text>> }[] = [], total = 0;
+  let size = 27 * u, parts: { kind: string; value: string; t: Awaited<ReturnType<typeof text>> }[] = [], total = 0;
   const badge = () => Math.round(size * 1.6), pad = () => Math.round(size * 0.45), gap = () => Math.round(size * 1.3);
   for (;;) {
     parts = [];
-    for (const [kind, value] of items) parts.push({ kind, t: await text(value, 'label', size, W * 2) });
+    for (const [kind, value] of items) parts.push({ kind, value, t: await text(value, 'label', size, W * 2) });
     total = parts.reduce((n, p) => n + badge() + pad() + p.t.w, 0) + gap() * Math.max(0, parts.length - 1);
     if (total <= W * 0.95 || size < 12 * u) break;
     size *= 0.94;
   }
   let x = centre(total);
-  const mid = footTop + Math.round(116 * u);
+  const mid = H - Math.round(48 * u);
   for (const [i, p] of parts.entries()) {
     const side = badge(), glyph = side * 0.58;
     layers.push({ input: svg(side, side, `<circle cx="${side / 2}" cy="${side / 2}" r="${side / 2}" fill="${accent}"/><g transform="translate(${(side - glyph) / 2},${(side - glyph) / 2}) scale(${glyph / 24})" fill="none" stroke="${onAccent}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[p.kind]}</g>`), left: x, top: mid - Math.round(side / 2) });
     // Words with tails (g, p, y) are set a little lower, so all entries share one baseline.
-    const tail = /[gjpqy@,]/.test(items[i][1]) ? size * 0.1 : 0;
+    const tail = /[gjpqy@,]/.test(p.value) ? size * 0.1 : 0;
     layers.push({ input: p.t.png, left: x + side + pad(), top: mid - Math.round(p.t.h / 2 - tail) });
     x += side + pad() + p.t.w + gap();
     if (i < parts.length - 1) layers.push({ input: svg(Math.max(1, 2 * u), 34 * u, `<rect width="100%" height="100%" fill="${accent}" fill-opacity="0.45"/>`), left: x - Math.round(gap() / 2), top: mid - Math.round(17 * u) });
-  }
-
-  // Services strip: what the company offers, each icon in a ringed medallion.
-  const services = frameServices(client);
-  if (services.length) {
-    const stripH = Math.round(160 * u), top = footTop - lineH - stripH, cell = (W * 0.94) / services.length, x0 = W * 0.03;
-    const marks = services.map((s, i) => {
-      const cx = x0 + cell * (i + 0.5), cy = 50 * u, r = 34 * u, size = 38 * u;
-      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${accent}" fill-opacity="0.12" stroke="url(#r)" stroke-width="${2.4 * u}"/><g transform="translate(${cx - size / 2},${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${shine}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>${i ? `<rect x="${x0 + cell * i}" y="${24 * u}" width="${Math.max(1, 2 * u)}" height="${stripH - 48 * u}" fill="url(#v)"/>` : ''}`;
-    }).join('');
-    layers.push({ input: svg(W, stripH, `<defs>${gold('r', 1, 1)}<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(dark, base, 0.35)}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity="0"/><stop offset="0.5" stop-color="${accent}" stop-opacity="0.55"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${stripH}" fill="url(#s)"/>${marks}`), left: 0, top });
-    layers.push({ input: svg(W, Math.max(2, 3 * u), `<defs>${gold('t', 1, 0)}</defs><rect width="100%" height="100%" fill="url(#t)"/>`), left: 0, top });
-    for (const [i, s] of services.entries()) {
-      const t = await fitted(s, 'label', 23 * u, cell * 0.92, 60 * u);
-      layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(94 * u + Math.max(0, (60 * u - t.h) / 2)) });
-    }
   }
   return layers;
 }

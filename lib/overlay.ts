@@ -3,11 +3,10 @@ import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import { db } from './db';
 import type { Guide } from './guide';
 import type { Copy } from './artwork';
-import { frameLayers, frameLogoBox } from './frame';
+import { footerLayers, frameLayers, frameLogoBox } from './frame';
 
 export const LOGO_POSITIONS = ['auto', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'none'];
 const position = (brand: any): string => (LOGO_POSITIONS.includes(brand.logo_position) ? brand.logo_position : 'auto');
-const contactItems = (brand: any) => (['address', 'phone', 'email'] as const).map((k) => ({ k, text: String(brand.contact?.[k] ?? '').trim() })).filter((x) => x.text);
 
 export function logoNote(brand: any) {
   const p = position(brand);
@@ -16,7 +15,7 @@ export function logoNote(brand: any) {
   const where = p === 'auto' ? 'Keep the top 20% of the canvas' : `Towards the ${v} ${h}, keep about 18% of the height`;
   return [
     logo ? `${where} as sky or background that continues naturally and stays empty (no text, no objects): a logo is added there later. It must not look like a separate area: no box, panel, patch or lighter rectangle.` : '',
-    contactItems(brand).length ? 'Keep the bottom 9% free of text and important detail: a contact strip is added there. Do not write any contact details yourself.' : '',
+    'Keep the bottom 30% free of text and important detail: the brand footer is added there. Do not write any contact details yourself.',
     'Never draw any logo, emblem, badge, certification or partner mark, for this company or any other (no Google, Microsoft, Zoho or similar), even if the scene asks for one.',
   ].filter(Boolean).join('\n');
 }
@@ -101,7 +100,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   const margin = Math.round(side * 0.045);
   const spot = (where: string) => ({
     left: where.endsWith('left') ? margin : where.endsWith('center') ? Math.round((W - width) / 2) : W - width - margin,
-    top: where.startsWith('top') ? margin : H - height - margin - Math.round(H * 0.08),
+    top: where.startsWith('top') ? margin : H - height - margin - Math.round(H * 0.3),
   });
   const score = (at: { left: number; top: number }) => busyness(art, at.left, at.top, width, height);
   let at: { left: number; top: number };
@@ -165,35 +164,6 @@ export async function logoTone(client: any): Promise<'light' | 'dark'> {
   } catch { return 'dark'; }
 }
 
-const ICONS = {
-  address: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z',
-  phone: 'M6.6 10.8a15 15 0 0 0 6.600 6.600l2.200-2.200c.3-.3.700-.4 1-.2 1.100.4 2.300.6 3.600.6.600 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.3.200 2.500.6 3.600.1.300 0 .7-.2 1z',
-  email: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm9 7.500L4 7.500V17h16V7.500z',
-};
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** The contact strip is drawn by code, so numbers and addresses are always exact. */
-function footer(brand: any, colour: string, W: number, H: number) {
-  const items = contactItems(brand);
-  if (!items.length) return null;
-  const h = Math.round(Math.min(W, H) * 0.075);
-  const gap = 1.6; // space between entries, in font sizes
-  const chars = items.reduce((n, x) => n + x.text.length, 0);
-  const size = Math.min(h * 0.34, (W * 0.94) / (chars * 0.56 + items.length * 1.5 + (items.length - 1) * gap));
-  const widths = items.map((x) => x.text.length * size * 0.56 + size * 1.5);
-  let x = (W - widths.reduce((a, b) => a + b, 0) - (items.length - 1) * gap * size) / 2;
-  const parts = items.map((item, i) => {
-    const out = `<g transform="translate(${x},${h / 2 - size * 0.6}) scale(${(size * 1.2) / 24})"><path d="${ICONS[item.k]}" fill="#FFFFFF"/></g>
-      <text x="${x + size * 1.5}" y="${h / 2 + size * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${size}" fill="#FFFFFF">${esc(item.text)}</text>
-      ${i < items.length - 1 ? `<rect x="${x + widths[i] + (gap * size) / 2}" y="${h * 0.28}" width="1.5" height="${h * 0.44}" fill="#FFFFFF" fill-opacity="0.5"/>` : ''}`;
-    x += widths[i] + gap * size;
-    return out;
-  });
-  // The brand colour, darkened so white text stays readable.
-  const dark = /^#[0-9a-f]{6}$/i.test(colour) ? `#${[1, 3, 5].map((i) => Math.round(parseInt(colour.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, '0')).join('')}` : '#0E0A14';
-  return { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}"><rect width="${W}" height="${h}" fill="${dark}" fill-opacity="0.94"/><rect width="${W}" height="2" fill="${esc(colour || '#FFFFFF')}"/>${parts.join('')}</svg>`), left: 0, top: H - h };
-}
-
 /** Models often return about 1000 px. The logo, text and strip are drawn on a larger canvas so their edges stay crisp. */
 export async function enlarge(img: { mime: string; data: Buffer }, target = Number(process.env.IMAGE_MIN_LONG_SIDE ?? 2048)) {
   const { width = 0, height = 0 } = await sharp(img.data).metadata();
@@ -227,8 +197,8 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
       try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette, text.tone))); }
       catch (e) { console.error('The brand frame could not be drawn:', (e as Error).message); }
     } else {
-      const strip = footer(client.brand, colour, W, H);
-      if (strip) layers.push(strip);
+      try { layers.push(...(await footerLayers(client, W, H, guide?.palette))); }
+      catch (e) { console.error('The brand footer could not be drawn:', (e as Error).message); }
     }
     if (id && p !== 'none') {
       const [m] = await db()`select data from media where id = ${id} and client_id = ${client.id}`;
