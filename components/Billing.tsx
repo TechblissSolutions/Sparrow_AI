@@ -1,4 +1,5 @@
 'use client';
+import { ask } from './dialog';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 
@@ -57,7 +58,7 @@ export function PricingAdmin() {
             <div className="muted">{allowance(x.quota) ? `Includes ${allowance(x.quota)} a month` : `No blog or post allowance. About ${buys(x.credits, data.costs)}`}</div>
             <form onSubmit={(e) => { e.preventDefault(); const f = values(e.currentTarget); run(() => api(`plans/${x.id}/quota`, 'POST', f), 'Allowance saved'); }}>
               <div className="grid2"><label>Blogs / month<input name="blogs" type="number" min="0" defaultValue={x.quota?.blogs ?? ''} /></label><label>Posts / month<input name="posts" type="number" min="0" defaultValue={x.quota?.posts ?? ''} /></label></div>
-              <div className="row" style={{ marginTop: 8 }}><button className="primary">Save allowance</button><button type="button" onClick={() => confirm('Stop offering this plan?') && run(() => api(`plans/${x.id}`, 'DELETE'), 'Plan removed')}>Stop offering</button></div>
+              <div className="row" style={{ marginTop: 8 }}><button className="primary">Save allowance</button><button type="button" onClick={async () => await ask('Stop offering this plan?', { ok: 'Stop offering', danger: true }) && run(() => api(`plans/${x.id}`, 'DELETE'), 'Plan removed')}>Stop offering</button></div>
             </form></div>
         ))}
       </div>
@@ -75,7 +76,7 @@ export function PlanAndCredits({ client }: { client: any }) {
       {msg && <div className="notice" role="status">{msg}</div>}
       <div className="card row between">
         <div><h2>{client.credits} credits</h2><div className="muted">Subscription: {active ? 'active' : client.sub_status}. Publishing needs an active subscription.</div></div>
-        {active && <button onClick={() => confirm('Cancel at the end of this billing cycle?') && run(() => api('unsubscribe', 'POST'))}>Cancel subscription</button>}
+        {active && <button onClick={async () => await ask('Cancel at the end of this billing cycle?', { ok: 'Cancel plan', cancel: 'Keep plan', danger: true }) && run(() => api('unsubscribe', 'POST'))}>Cancel subscription</button>}
       </div>
       {data.mine?.quota && <div className="card"><h2>This month on {data.mine.name}</h2>
         {(['blogs', 'posts'] as const).filter((k) => data.mine.quota[k] !== null && data.mine.quota[k] !== undefined).map((k) => <div key={k} className="bar"><span>{k}</span><i><em style={{ width: `${Math.min(100, (data.used[k] / Math.max(1, data.mine.quota[k])) * 100)}%` }} /></i><b>{data.used[k]}/{data.mine.quota[k]}</b></div>)}

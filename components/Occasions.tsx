@@ -1,4 +1,5 @@
 'use client';
+import { ask } from './dialog';
 import { api } from './api';
 import { upcoming, type Occasion } from '@/lib/occasions';
 
@@ -10,8 +11,8 @@ export default function Occasions({ data, run, busy, done }: { data: any; run: R
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: data.client.timezone }).format(new Date());
   const list = upcoming(today).slice(0, 3);
   if (!list.length) return null;
-  const create = (o: Occasion) => {
-    if (!confirm(`Create 3 ${o.name} posts with designs? This uses your text and image credits.`)) return;
+  const create = async (o: Occasion) => {
+    if (!(await ask(`Create 3 ${o.name} posts with designs? This uses your text and image credits.`, { title: `${o.name} posts`, ok: 'Create posts' }))) return;
     run(`Creating ${o.name} posts`, async () => {
       const { ids } = await api(`clients/${data.client.id}/creatives`, 'POST', { kind: 'festival', brief: o.brief });
       done();

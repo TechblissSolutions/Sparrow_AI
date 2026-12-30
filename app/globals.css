@@ -183,3 +183,14 @@ a.client { display:block; }
 .working-chip { margin-top:10px; width:100%; text-align:left; font-size:.85rem; background:#2A1B3A; color:#F9A8C9; border:1px solid rgba(214,65,122,.45); box-shadow:none; border-radius:12px; padding:8px 10px; }
 
 .waiting-bar button.stop { background:#7f1d3a; border-color:#f43f5e; font-size:11px; }
+
+/* In-app pop-ups */
+dialog.popup { width:min(440px, calc(100vw - 32px)); border:1px solid var(--line); border-radius:20px; padding:24px; background:#fff; color:var(--ink); box-shadow:0 30px 60px -20px rgba(14,10,20,.55); animation:popup-in .18s ease-out; }
+dialog.popup::backdrop { background:rgba(14,10,20,.55); backdrop-filter:blur(4px); }
+dialog.popup h3 { font-size:19px; margin:0 0 8px; }
+dialog.popup p { margin:0 0 14px; color:var(--slate); }
+dialog.popup input, dialog.popup textarea { margin-bottom:16px; }
+.popup-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:6px; }
+button.primary.danger { background:#B4234A; border-color:#B4234A; box-shadow:0 4px 0 #7A1430,0 10px 18px -8px rgba(180,35,74,.6); }
+@keyframes popup-in { from { opacity:0; transform:translateY(12px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { dialog.popup { animation:none; } }

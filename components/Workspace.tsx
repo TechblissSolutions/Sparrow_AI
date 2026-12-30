@@ -1,4 +1,5 @@
 'use client';
+import { ask, askText } from './dialog';
 import Reel from './Reel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, jobSignal } from './api';
@@ -99,7 +100,7 @@ function Calendar({ data, admin, run, busy }: Props) {
   const [planning, setPlanning] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [clearDay, setClearDay] = useState(today);
-  const clear = (scope: 'day' | 'week' | 'all', what: string) => confirm(`Remove all unscheduled posts ${what}? This cannot be undone.`)
+  const clear = async (scope: 'day' | 'week' | 'all', what: string) => await ask(`Remove all unscheduled posts ${what}? This cannot be undone.`, { title: 'Reset calendar', ok: 'Remove posts', danger: true })
     && run('Clearing the calendar', () => api(`clients/${data.client.id}/calendar-reset`, 'POST', { scope, date: scope === 'week' ? week : clearDay }));
   const post = data.posts.find((p: any) => p.id === open);
   const active = data.accounts.filter((a: any) => a.active);
@@ -130,7 +131,7 @@ function Calendar({ data, admin, run, busy }: Props) {
           <span className="muted">{review.length} to review · {approved.length} approved</span>
         </div>
         <div className="row">
-          {approved.length > 0 && <button disabled={busy} onClick={() => confirm(`Schedule ${approved.length} approved post(s) for publishing?`) && run('Scheduling approved posts', async () => {
+          {approved.length > 0 && <button disabled={busy} onClick={async () => await ask(`Schedule ${approved.length} approved post(s) for publishing?`, { ok: 'Schedule' }) && run('Scheduling approved posts', async () => {
             for (const p of approved) await api(`posts/${p.id}/schedule`, 'POST');
           })}>Schedule all approved</button>}
           {admin && pending.length > 0 && <button disabled={busy} onClick={writeAll}>Write {pending.length} pending with images</button>}
@@ -243,7 +244,7 @@ function Post({ post, data, admin, run, busy, close }: Props & { post: any; clos
             {versions.length > 0 && <button disabled={busy || !note.trim()} onClick={() => run('Sending your change request', async () => { await api(`posts/${post.id}/changes`, 'POST', { note }); setNote(''); })}>Send change request</button>}
             {admin && <button disabled={busy} onClick={() => run('Writing versions', () => api(`posts/${post.id}/write`, 'POST', { note }))}>{versions.length ? 'Rewrite versions' : 'Write versions'}</button>}
             {['approved', 'failed'].includes(post.status) && post.selected_version_id && (
-              <button className="primary" disabled={busy} onClick={() => confirm('Schedule the approved version for publishing?') && run('Scheduling', () => api(`posts/${post.id}/schedule`, 'POST'))}>Schedule for publishing</button>
+              <button className="primary" disabled={busy} onClick={async () => await ask('Schedule the approved version for publishing?', { ok: 'Schedule' }) && run('Scheduling', () => api(`posts/${post.id}/schedule`, 'POST'))}>Schedule for publishing</button>
             )}
           </div>
           {admin && (
@@ -251,7 +252,7 @@ function Post({ post, data, admin, run, busy, close }: Props & { post: any; clos
               <input style={{ width: 170 }} type="date" name="date" defaultValue={when.date} aria-label="Date" />
               <input style={{ width: 130 }} type="time" name="time" defaultValue={when.time} aria-label="Time" />
               <button disabled={busy}>Move</button>
-              <button type="button" disabled={busy} onClick={() => confirm('Delete this post?') && run('Deleting', async () => { await api(`posts/${post.id}`, 'DELETE'); close(); })}>Delete</button>
+              <button type="button" disabled={busy} onClick={async () => await ask('Delete this post?', { ok: 'Delete', danger: true }) && run('Deleting', async () => { await api(`posts/${post.id}`, 'DELETE'); close(); })}>Delete</button>
             </form>
           )}
         </>
@@ -288,8 +289,8 @@ function Version({ v, post, admin, run, busy, locked }: { v: any; post: any; adm
         <div className="row" style={{ marginTop: 10 }}>
           <button className="primary" disabled={busy || chosen} onClick={() => run('Approving', () => api(`posts/${post.id}/approve`, 'POST', { version_id: v.id }))}>{chosen ? 'Approved' : 'Approve this version'}</button>
           <button onClick={() => setEdit(true)}>Edit text</button>
-          {admin && <button disabled={busy} onClick={() => {
-            const prompt_ = prompt('Image brief', c.image_prompt);
+          {admin && <button disabled={busy} onClick={async () => {
+            const prompt_ = await askText('Describe the image you want', c.image_prompt, { rows: 5, title: 'Image brief', ok: 'Create image' });
             if (prompt_ !== null) run('Creating the image', () => api(`versions/${v.id}/image`, 'POST', { prompt: prompt_ }));
           }}>{v.media_id ? 'New image' : 'Add image'}</button>}
         </div>
@@ -332,7 +333,7 @@ function Accounts({ data, run, busy, admin }: Props) {
         }}>
           <h3>{a.name} <span className="tag">{a.platform}</span><span className="tag">{a.past_count} past posts</span>{a.provider === 'direct' && <>
             <span className="tag approved">Direct{a.token_expires ? `, until ${new Date(a.token_expires).toLocaleDateString('en-IN')}` : ''}</span>
-            <button type="button" disabled={busy} onClick={() => confirm('Disconnect this account?') && run('Disconnecting', () => api(`accounts/${a.id}`, 'DELETE'))}>Disconnect</button></>}</h3>
+            <button type="button" disabled={busy} onClick={async () => await ask('Disconnect this account?', { ok: 'Disconnect', danger: true }) && run('Disconnecting', () => api(`accounts/${a.id}`, 'DELETE'))}>Disconnect</button></>}</h3>
           <div className="grid">
             <label>Who does this account belong to?
               <select name="owner_type" defaultValue={a.owner_type === 'unknown' ? '' : a.owner_type}>

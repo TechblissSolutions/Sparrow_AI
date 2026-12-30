@@ -1,4 +1,5 @@
 'use client';
+import { ask, askText, notify } from './dialog';
 import { useState } from 'react';
 import { api } from './api';
 import { IMAGE_MODELS, STUDIO_LANGUAGES } from '@/lib/models';
@@ -239,7 +240,7 @@ export function Studio({ data, admin, run, busy, preset }: Props & { preset?: st
             <label>Logo on image<select value={logoAt} onChange={(e) => setLogoAt(e.target.value)}><option value="auto">Auto (recommended)</option><option value="top-left">Top left</option><option value="top-center">Top centre</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option><option value="none">No logo</option></select></label>
             {admin && <label>Image model<select value={model} onChange={(e) => setModel(e.target.value)}>{IMAGE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
           </div>
-          <label>Product photo (optional, under 3 MB)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => { const file = e.target.files?.[0]; setReference(file && file.size < 3_000_000 ? await dataUrl(file) : ''); if (file && file.size >= 3_000_000) { alert('That photo is over 3 MB'); e.target.value = ''; } }} /></label>
+          <label>Product photo (optional, under 3 MB)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => { const file = e.target.files?.[0]; setReference(file && file.size < 3_000_000 ? await dataUrl(file) : ''); if (file && file.size >= 3_000_000) { e.target.value = ''; await notify('That photo is over 3 MB. Please choose a smaller one.', 'Photo too large'); } }} /></label>
           {!brand.logo && !brand.favicon && logoAt !== 'none' && <p className="muted">No logo saved yet. Add it under Brand DNA.</p>}
           <button className="primary" disabled={busy || (kind === 'festival' && !brief.trim())} style={{ width: '100%', marginTop: 14 }}>Generate {current.label.toLowerCase()}</button>
         </form>
@@ -276,7 +277,7 @@ function CreativeCard({ c, data, allowed, run, busy, redo, working }: { c: any; 
         {c.kind === 'email' && <button onClick={() => navigator.clipboard.writeText(html())}>Copy HTML</button>}
         {c.media_id && <a className="btn" href={`/api/media/${c.media_id}`} download={`design-${c.id}.png`}>Download</a>}
         {allowed && <button disabled={busy} onClick={redo}>New image</button>}
-        {allowed && <button disabled={busy} onClick={() => confirm('Delete this design?') && run('Deleting', () => api(`creatives/${c.id}`, 'DELETE'))}>Delete</button>}
+        {allowed && <button disabled={busy} onClick={async () => await ask('Delete this design?', { ok: 'Delete', danger: true }) && run('Deleting', () => api(`creatives/${c.id}`, 'DELETE'))}>Delete</button>}
       </div>
       {c.media_id && c.kind !== 'email' && <Reel media={c.media_id} name={`reel-${c.id}`} />}
       {allowed && c.kind !== 'email' && accounts.length > 0 && (
@@ -303,7 +304,7 @@ export function Chat({ data, admin, run, busy }: Props) {
             {m.body}
             {m.ideas.map((i: any) => (
               <div className="idea" key={i.topic}><b>{i.channel}</b> {i.topic}
-                {admin && <button disabled={busy} onClick={() => { const date = prompt('Publish date (YYYY-MM-DD)', tomorrow()); if (date) run('Adding the idea', () => api(`clients/${data.client.id}/ideas`, 'POST', { ...i, date, time: '10:00' })); }}>Add to calendar</button>}
+                {admin && <button disabled={busy} onClick={async () => { const date = await askText('Publish date', tomorrow(), { type: 'date', title: 'Add to calendar', ok: 'Add' }); if (date) run('Adding the idea', () => api(`clients/${data.client.id}/ideas`, 'POST', { ...i, date, time: '10:00' })); }}>Add to calendar</button>}
               </div>
             ))}
           </div>
