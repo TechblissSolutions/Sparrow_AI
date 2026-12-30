@@ -317,6 +317,12 @@ const { headlineCase } = await import('../lib/frame.ts');
 assert.deepEqual(['new year 2027', 'festival of lights', 'GST filing made easy'].map(headlineCase), ['New Year 2027', 'Festival of Lights', 'GST filing made easy']);
 ok('a headline typed in small letters gets title capitals');
 {
+const health = await fetch(`${process.env.APP_URL}/api/health`);
+assert.deepEqual([health.status, await health.json()], [200, { ok: true }]);
+assert.equal((await fetch(`${process.env.APP_URL}/no-such-page`)).status, 404);
+ok('health check answers and unknown pages show a proper 404');
+}
+{
 const { upcoming } = await import('../lib/occasions.ts');
 const festivals = upcoming('2026-12-30');
 assert.deepEqual([festivals[0].name, festivals[0].days, festivals[0].brief], ['New Year', 2, 'Happy New Year 2027 greeting']);

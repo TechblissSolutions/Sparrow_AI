@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { HttpError, fail, publicMessage } from '@/lib/http';
+import { HttpError, fail, known, publicMessage } from '@/lib/http';
 import { User, assertAdmin, assertClient, checkPassword, currentUser, encrypt, endSession, hashPassword, startSession } from '@/lib/auth';
 import { trendSearch } from '@/lib/ai';
 import { PACKS, analyseBusiness, analyseVoice, buildDna, chatReply, checks, guessOwner, makeCreatives, parsePastPosts, tuneDna, writePack, LANGUAGES } from '@/lib/content';
@@ -600,10 +600,19 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^autopilot\/run$/, async ({ user }) => { assertAdmin(user); return autopilot(); }],
 ];
 
-async function login(body: any) {
+/** Wrong passwords per address, so one source cannot guess across many accounts. Kept in memory per server. */
+const wrong = new Map<string, number[]>();
+const address = (req: Request) => req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
+
+async function login(req: Request, body: any) {
+  const ip = address(req);
+  const misses = (wrong.get(ip) ?? []).filter((t) => t > Date.now() - 9e5);
+  if (misses.length >= 30) fail(429, 'Too many attempts. Try again in 15 minutes.');
   const [u] = await db()`select * from users where email = ${str(body.email).toLowerCase()}`;
   if (u?.locked_until && u.locked_until > new Date()) fail(429, 'Too many attempts. Try again in 15 minutes.');
-  if (!u || !checkPassword(String(body.password ?? ''), u.password_hash)) {
+  if (!u || !(await checkPassword(String(body.password ?? ''), u.password_hash))) {
+    if (wrong.size > 5000) wrong.clear();
+    wrong.set(ip, [...misses, Date.now()]);
     if (u) await db()`update users set failed_logins = failed_logins + 1,
       locked_until = case when failed_logins + 1 >= 5 then now() + interval '15 minutes' end where id = ${u.id}`;
     fail(401, 'Wrong email or password');
@@ -669,8 +678,13 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
       // A .jpg link (or ?format=jpg) always returns a JPEG, which LinkedIn, Facebook and Instagram accept without fuss.
       const jpg = (!!media[2] || new URL(req.url).searchParams.get('format') === 'jpg') && m.mime !== 'image/jpeg';
       const bytes = jpg ? await sharp(m.data).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer() : m.data;
-      const headers = { 'content-type': jpg ? 'image/jpeg' : m.mime, 'content-length': String(bytes.length), 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' };
+      const headers = { 'content-type': jpg ? 'image/jpeg' : m.mime, 'content-length': String(bytes.length), 'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable', 'x-content-type-options': 'nosniff' };
       return new Response(req.method === 'HEAD' ? null : new Uint8Array(bytes), { headers });
+    }
+    // For uptime monitors: answers only when the app can reach its database.
+    if (req.method === 'GET' && path === 'health') {
+      try { await db()`select 1`; return NextResponse.json({ ok: true }); }
+      catch (e) { console.error(e); return NextResponse.json({ ok: false }, { status: 503 }); }
     }
     // Signed by Razorpay, so it is checked on the raw body and skips the browser rules below.
     if (req.method === 'POST' && path === 'razorpay') return NextResponse.json(await razorpayWebhook(await req.text(), req.headers.get('x-razorpay-signature') ?? ''));
@@ -689,7 +703,7 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
       return NextResponse.json({ ...(path === 'cron' ? await autopilot() : await publishDue()), ghl_sync: sync });
     }
     const body = req.method === 'GET' ? {} : await req.json().catch(() => ({}));
-    if (req.method === 'POST' && path === 'login') return NextResponse.json(await login(body));
+    if (req.method === 'POST' && path === 'login') return NextResponse.json(await login(req, body));
     if (req.method === 'POST' && path === 'signup') return NextResponse.json(await signup(req, body));
     const user = (await currentUser()) ?? fail(401, 'Please sign in');
     for (const [method, pattern, handler] of routes) {
@@ -698,7 +712,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     }
     return fail(404, 'Not found');
   } catch (e) {
-    return NextResponse.json({ error: publicMessage(e) }, { status: e instanceof HttpError ? e.status : 500 });
+    const error = known(e) ?? e;
+    return NextResponse.json({ error: publicMessage(error) }, { status: error instanceof HttpError ? error.status : 500 });
   }
 }
 export { handle as GET, handle as HEAD, handle as POST, handle as PATCH, handle as DELETE };

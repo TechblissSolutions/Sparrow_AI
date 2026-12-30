@@ -57,7 +57,7 @@ export default function Workspace({ id, admin }: { id: number; admin: boolean })
     finally { setBusy(false); if (stop.current === ctl) { stop.current = null; jobSignal.current = null; } }
   };
 
-  if (!data) return <div className="wrap">{msg || 'Loading…'}</div>;
+  if (!data) return <div className="wrap">{msg ? <div className="card"><p>{msg}</p><button className="primary" onClick={() => { setMsg(''); load().catch((e) => setMsg(e.message)); }}>Try again</button></div> : 'Loading…'}</div>;
   const diy = data.client.mode === 'diy';
   const manage = admin || diy; // DIY customers run their own workspace
   const tabs = ['Home', 'Calendar', 'Studio', 'Chat', 'Brand DNA', 'Accounts', 'Business & keywords', 'Campaign packs', ...(manage ? ['Settings'] : []), ...(diy && !admin ? ['Plan & credits'] : [])];

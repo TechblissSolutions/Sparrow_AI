@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
 import { db } from './db';
 import { fail } from './http';
@@ -16,9 +17,11 @@ export function hashPassword(pw: string) {
   const salt = randomBytes(16).toString('hex');
   return `${salt}:${scryptSync(pw, salt, 64).toString('hex')}`;
 }
-export function checkPassword(pw: string, stored: string) {
+// Off the main thread, so many people signing in at once do not stall everyone else.
+const derive = promisify(scrypt) as (pw: string, salt: string, len: number) => Promise<Buffer>;
+export async function checkPassword(pw: string, stored: string) {
   const [salt, hash] = stored.split(':');
-  return same(scryptSync(pw, salt, 64).toString('hex'), hash);
+  return same((await derive(pw, salt, 64)).toString('hex'), hash);
 }
 
 export async function startSession(userId: number) {

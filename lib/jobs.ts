@@ -139,10 +139,12 @@ export async function autopilot(budgetMs = 220_000) {
       const pending = await db()`select * from posts where client_id = ${c.id} and status = 'planned' and scheduled_at > now() order by scheduled_at`;
       for (const post of pending) {
         if (Date.now() > stop) break;
-        await writePost(fresh, post, '');
-        done.written++;
-        const [v] = await db()`select * from versions where post_id = ${post.id} order by id limit 1`;
-        if (v && Date.now() < stop) await versionImage(fresh, post, v, v.content.image_prompt);
+        try {
+          await writePost(fresh, post, '');
+          done.written++;
+          const [v] = await db()`select * from versions where post_id = ${post.id} order by id limit 1`;
+          if (v && Date.now() < stop) await versionImage(fresh, post, v, v.content.image_prompt);
+        } catch (e) { done.errors.push(`${c.name}, ${post.topic}: ${(e as Error).message}`); }
       }
     } catch (e) { done.errors.push(`${c.name}: ${(e as Error).message}`); }
   }
