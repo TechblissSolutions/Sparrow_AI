@@ -1,0 +1,120 @@
+// The brand frame drawn on every design: headline area on top, services strip and footer below.
+// Only the words and the hero picture change from post to post. Code draws the rest, so it is always exact.
+import { join } from 'node:path';
+import sharp, { type OverlayOptions } from 'sharp';
+import type { Copy } from './artwork';
+import type { Palette } from './guide';
+
+const font = (file: string) => join(process.cwd(), 'assets', 'fonts', file);
+const FACES = {
+  title: { family: 'Syne ExtraBold,', file: font('syne-latin-800-normal.ttf') },
+  strong: { family: 'Syne Bold', file: font('syne-latin-700-normal.ttf') },
+  body: { family: 'DM Sans Medium', file: font('dm-sans-latin-500-normal.ttf') },
+  label: { family: 'DM Sans Bold', file: font('dm-sans-latin-700-normal.ttf') },
+  // For Hindi and other scripts, which the two brand fonts do not cover.
+  other: { family: 'Poppins Bold', file: font('Poppins_700Bold.ttf') },
+};
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const clean = (v: unknown, max: number) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, ''); };
+const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}">${body}</svg>`);
+
+async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
+  const f = FACES[/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014]*$/.test(value) ? face : 'other'];
+  const png = await sharp({ text: { text: `<span foreground="${colour}">${esc(value)}</span>`, font: `${f.family} ${Math.round(size)}`, fontfile: f.file, width: Math.round(width), align: 'centre', rgba: true } }).png().toBuffer();
+  const m = await sharp(png).metadata();
+  return { png, w: m.width ?? 1, h: m.height ?? 1 };
+}
+
+/** Text that shrinks until it fits the space. */
+async function fitted(value: string, face: keyof typeof FACES, size: number, width: number, height: number, colour?: string) {
+  let s = size, t = await text(value, face, s, width, colour);
+  while ((t.h > height || t.w > width) && s > size * 0.45) { s *= 0.92; t = await text(value, face, s, width, colour); }
+  return t;
+}
+
+/** The services shown in the strip: the ones typed in Settings, else what the business analysis found. */
+export function frameServices(client: any): string[] {
+  const typed = client.brand?.services;
+  const list = Array.isArray(typed) && typed.length ? typed : client.profile?.offerings ?? [];
+  return list.map((s: unknown) => clean(s, 26)).filter(Boolean).slice(0, 5);
+}
+
+const ICONS: [RegExp, string][] = [
+  [/crm|customer|contact|lead/i, '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>'],
+  [/funnel|sales|pipeline/i, '<path d="M3 4h18l-7 8v7l-4-2v-5z"/>'],
+  [/mail|sms|message|whatsapp|chat/i, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
+  [/automat|ai\b|agent|workflow/i, '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'],
+  [/book|calendar|appointment|schedul/i, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>'],
+  [/cloud|workspace|host/i, '<path d="M7 19h11a4 4 0 0 0 0-8 6 6 0 0 0-11.500-1.500A4.800 4.800 0 0 0 7 19z"/>'],
+  [/secur|cyber|protect/i, '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>'],
+  [/seo|search/i, '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>'],
+  [/web|site/i, '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'],
+  [/market|ads?\b|social|brand|campaign/i, '<path d="M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/>'],
+  [/property|real estate|plot|warehouse|factory|interior/i, '<path d="M3 21V10l9-7 9 7v11zM9 21v-7h6v7"/>'],
+];
+const icon = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? '<path d="M12 3l2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.200l1.100-6.200L3 9.600l6.200-.9z"/>';
+
+/** Where the logo goes inside the frame. */
+export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(320 * u), height: Math.round(92 * u), top: Math.round(40 * u) }; };
+
+export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
+  const u = Math.min(W, H * 0.8) / 1080;
+  const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
+  const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80);
+  const support = clean(copy.support || client.brand?.about, 90), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
+  const layers: OverlayOptions[] = [];
+  const centre = (w: number) => Math.round((W - w) / 2);
+  const width = W * 0.9;
+
+  // Dark fade at the top, so the logo and headline always read.
+  const fade = Math.round(H * 0.4);
+  layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${dark}" stop-opacity="0.82"/><stop offset="1" stop-color="${dark}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
+
+  const box = frameLogoBox(W, H);
+  let y = box.top + box.height + Math.round(24 * u);
+  if (headline) {
+    // The headline takes a gold gradient made from the accent colour.
+    const mask = await fitted(headline, 'title', 80 * u, width, (headline.length <= 22 ? 115 : 190) * u);
+    const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${accent}"/><stop offset="0.5" stop-color="#FFD978"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
+    layers.push({ input: await sharp(fill).composite([{ input: mask.png, blend: 'dest-in' }]).png().toBuffer(), left: centre(mask.w), top: y });
+    y += mask.h + Math.round(22 * u);
+  }
+  for (const [value, face, size, colour] of [[subline, 'strong', 34, '#FFFFFF'], [support, 'body', 25, '#EDE7F3']] as const) {
+    if (!value) continue;
+    const t = await fitted(value, face, size * u, width, 90 * u, colour);
+    layers.push({ input: t.png, left: centre(t.w), top: y });
+    y += t.h + Math.round(16 * u);
+  }
+  if (cta) {
+    const t = await fitted(cta, 'label', 24 * u, width * 0.6, 50 * u);
+    const w = t.w + Math.round(56 * u), h = t.h + Math.round(24 * u);
+    layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });
+  }
+
+  // Footer: website and contact details on the brand colour.
+  const footH = Math.round(112 * u), lineH = Math.max(3, Math.round(6 * u));
+  layers.push({ input: svg(W, footH, `<rect width="${W}" height="${footH}" fill="${primary}"/>`), left: 0, top: H - footH });
+  layers.push({ input: svg(W, lineH, `<rect width="${W}" height="${lineH}" fill="${accent}"/>`), left: 0, top: H - footH - lineH });
+  const site = String(client.website ?? '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '');
+  const contact = [site, client.brand?.contact?.email, client.brand?.contact?.phone, client.brand?.contact?.address].map((x) => String(x ?? '').trim()).filter(Boolean).join('   |   ') || String(client.name ?? '');
+  if (contact) {
+    const t = await fitted(contact, 'label', 30 * u, W * 0.93, footH * 0.6);
+    layers.push({ input: t.png, left: centre(t.w), top: H - footH + Math.round((footH - t.h) / 2) });
+  }
+
+  // Services strip: what the company offers.
+  const services = frameServices(client);
+  if (services.length) {
+    const stripH = Math.round(148 * u), top = H - footH - lineH - stripH, cell = (W * 0.94) / services.length, x0 = W * 0.03;
+    const marks = services.map((s, i) => {
+      const cx = x0 + cell * (i + 0.5), size = 46 * u;
+      return `<g transform="translate(${cx - size / 2},${24 * u}) scale(${size / 24})" fill="none" stroke="${accent}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>${i ? `<rect x="${x0 + cell * i}" y="${30 * u}" width="${Math.max(1, 2 * u)}" height="${stripH - 60 * u}" fill="#FFFFFF" fill-opacity="0.18"/>` : ''}`;
+    }).join('');
+    layers.push({ input: svg(W, stripH, `<rect width="${W}" height="${stripH}" fill="${dark}"/>${marks}`), left: 0, top });
+    for (const [i, s] of services.entries()) {
+      const t = await fitted(s, 'label', 22 * u, cell * 0.9, 56 * u);
+      layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(84 * u) });
+    }
+  }
+  return layers;
+}

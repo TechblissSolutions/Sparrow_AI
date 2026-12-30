@@ -1,12 +1,11 @@
 import type { Guide } from './guide';
-import type { Look } from './looks';
 // The design brief sent to the image model.
-export type Copy = { headline?: string; subline?: string; points?: string[]; cta?: string; festival?: boolean; language?: string };
+export type Copy = { headline?: string; subline?: string; points?: string[]; cta?: string; support?: string; festival?: boolean; language?: string };
 /** When the app prints the words itself, numbers and years in the scene description only tempt the model to draw them. */
 const noDigits = (t: string) => t.replace(/\b\d[\d,.:%/-]*\b/g, '').replace(/\b(calendar|date|year|poster|signboard|sign|banner|billboard|screen|dashboard|chart|graph|invoice|document|label|price tag)s?\b/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
 const clean = (s: unknown, max: number) => { const t = String(s ?? '').replace(/["\n]+/g, ' ').trim(); return t.length <= max ? t : ''; };
 
-export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false, look?: Look) {
+export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80), cta = copy.festival || !detailed ? '' : clean(copy.cta, 30);
   const points = (detailed && Array.isArray(copy.points) ? copy.points : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, 3);
   const language = clean(copy.language, 20) || 'English';
@@ -24,13 +23,12 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`
       : '',
     copy.festival
-      ? 'This is a festival greeting. Make a warm, richly detailed, culturally accurate festive illustration with the traditional motifs, objects and decorations of this occasion, with an ornamental divider. Festive colours lead. No sales message, offices or technology.'
-      : styled || !look
-      ? 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.'
-      : `ART DIRECTION for this design (make it unmistakably different from a generic AI image): ${look.art}. Finish like a premium agency campaign with one clear focal point.`,
-    look?.layout === 'side' && appText && !copy.festival ? 'Place the main subject on the right half and keep the left half calm and uncluttered.' : '',
+      ? (appText ? 'This is a festival greeting. Build the festive motif out of objects and symbols from this business (for example its services arranged as the occasion\'s centrepiece), as premium glossy 3D in the brand colours on a deep dark background, with soft bokeh and reflections. No sales message and no words.' : 'This is a festival greeting. Make a warm, richly detailed, culturally accurate festive illustration with the traditional motifs, objects and decorations of this occasion, with an ornamental divider. Festive colours lead. No sales message, offices or technology.')
+      : appText
+      ? 'BRAND THEME (the same on every design of this brand): premium 3D hero art on a deep, dark background in the brand colours, glossy glass and metallic materials, glowing rim light, soft bokeh and a subtle reflective floor. One striking central visual that explains the subject at a glance. Never a plain stock photo or flat clip art.'
+      : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? 'Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. Keep the lower 40% of the canvas calmer, darker and softly shadowed with no important detail and no busy objects: the headline is printed there afterwards.'
+      ? 'Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. Place the whole hero visual, centred, between 34% and 78% of the height. Keep the top third and the bottom fifth plain and dark: the logo, headline and footer are added there afterwards.'
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,

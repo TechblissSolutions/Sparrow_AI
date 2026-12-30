@@ -288,8 +288,12 @@ assert.ok(appPrompt.includes('Do not put any words') && !appPrompt.includes('onc
 const appImg = sharp(Buffer.from(await (await fetch(`${APP}/api/media/${app.media_id}`)).arrayBuffer()));
 const { width: aw, height: ah } = await appImg.metadata();
 const band = async (y0, y1) => (await sharp(await appImg.clone().extract({ left: 0, top: Math.round(ah * y0), width: aw, height: Math.round(ah * (y1 - y0)) }).toBuffer()).stats()).channels.reduce((t, c) => Math.max(t, c.max), 0);
-assert.ok((await band(0.55, 0.9)) > 200, 'printed headline is bright text on the shade');
-ok('the app prints the headline itself (exact spelling) over a brand-coloured shade');
+assert.ok((await band(0.08, 0.35)) > 200, 'printed headline is bright text in the header');
+const foot = await appImg.clone().removeAlpha().extract({ left: 3, top: ah - 4, width: 1, height: 1 }).raw().toBuffer();
+assert.ok(Math.abs(foot[0] - 0x11) < 12 && Math.abs(foot[1] - 0x22) < 12 && Math.abs(foot[2] - 0x33) < 12, `footer in the primary colour ${[...foot]}`);
+await diy(`clients/${d}/marks`, 'POST', { kind: 'frame', services: 'CRM, Funnels, Booking', about: 'Sample about line' });
+assert.deepEqual((await diy(`clients/${d}`)).client.brand.services, ['CRM', 'Funnels', 'Booking']);
+ok('every design gets the brand frame: headline, services and footer in the brand colours');
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);

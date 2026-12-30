@@ -1,7 +1,6 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
 import { artPrompt, type Copy } from './artwork';
-import { pickLook } from './looks';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { reviewDesign } from './review';
@@ -71,16 +70,17 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const colours = guide.palette ? [guide.palette.primary, guide.palette.secondary, guide.palette.accent] : await brandColours(client);
   const [ref] = client.brand.style_ref ? await db()`select mime, data from media where id = ${client.brand.style_ref} and client_id = ${client.id}` : [];
   const style = ref ? { mime: ref.mime as string, data: (ref.data as Buffer).toString('base64') } : undefined;
-  const tone = await logoTone(client);
+  const detected = await logoTone(client);
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
   const appText = client.brand.text_mode !== 'model';
+  // The brand frame has a dark header.
+  const tone = appText ? 'dark' : detected;
   const started = Date.now();
-  const { look, recent } = pickLook(client.brand.recent_looks);
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
-    logoNote(client.brand),
+    appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
-  ], client.brand.text_level === 'detailed', tone, !!style, guide, appText, look);
+  ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
   let check = await reviewDesign(made, appText ? {} : copy, guide, aspect);
   // A design that fails the check is redrawn with the problems named. If the redraw is not better, the first one is kept.
@@ -93,17 +93,14 @@ export async function createImage(client: any, brief: string, aspect: string, re
     } catch (e) { console.error('Redraw failed, keeping the first design:', (e as Error).message); break; }
   }
   if (!check.pass) report?.issues.push(...check.issues);
-  const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed', layout: look.layout } : undefined);
+  const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed' } : undefined);
   if (img.data.length > 4_000_000) fail(502, 'The image is too large to serve. Try again.');
   const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, ${img.mime}, ${img.data}) returning id`;
-  // Remembered so the next design looks different.
-  client.brand.recent_looks = recent;
-  await db()`update clients set brand = brand || ${db().json({ recent_looks: recent })} where id = ${client.id}`;
   return m.id as string;
 }
 
 export async function versionImage(client: any, post: any, v: any, brief: string) {
-  const copy = { subline: v.content.subline, points: v.content.points, festival: v.content.festival, language: v.content.language, headline: v.content.headline || (post.channel === 'blog' ? v.content.title : ''), cta: post.channel === 'blog' ? '' : v.content.cta };
+  const copy = { subline: v.content.subline, support: v.content.support, points: v.content.points, festival: v.content.festival, language: v.content.language, headline: v.content.headline || (post.channel === 'blog' ? v.content.title : ''), cta: post.channel === 'blog' ? '' : v.content.cta };
   const report = { issues: [] as string[] };
   const mediaId = await createImage(client, brief, aspectFor(post.channel), undefined, copy, report);
   const flags = [...(v.flags ?? []).filter((f: string) => !f.startsWith('Image: ')), ...report.issues.map((i) => `Image: ${i}`)];

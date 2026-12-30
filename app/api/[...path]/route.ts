@@ -396,7 +396,7 @@ const routes: [string, RegExp, Handler][] = [
     if (!account) fail(400, 'Choose a connected account');
     const when = futureTime(body, c.timezone);
     const x = row.content;
-    const content = { label: x.label, headline: x.headline, subline: x.subline, points: x.points, festival: x.festival, language: x.language, body: x.primary_text, cta: x.cta, hashtags: x.hashtags ?? [], image_prompt: x.image_prompt };
+    const content = { label: x.label, headline: x.headline, subline: x.subline, support: x.support, points: x.points, festival: x.festival, language: x.language, body: x.primary_text, cta: x.cta, hashtags: x.hashtags ?? [], image_prompt: x.image_prompt };
     await db().begin(async (tx) => {
       const [p] = await tx`insert into posts (client_id, account_id, channel, scheduled_at, topic, status)
         values (${c.id}, ${account.id}, ${account.platform}, ${when}, ${str(x.headline || x.label, 200)}, 'review') returning id`;
@@ -459,6 +459,11 @@ const routes: [string, RegExp, Handler][] = [
     if (body.kind === 'contact') {
       const contact = { address: str(body.address, 70), phone: str(body.phone, 25), email: str(body.email, 50) };
       await db()`update clients set brand = brand || ${db().json({ contact })} where id = ${id}`;
+      return { ok: true };
+    }
+    if (body.kind === 'frame') {
+      const services = String(body.services ?? '').split(',').map((s) => s.trim().slice(0, 26)).filter(Boolean).slice(0, 5);
+      await db()`update clients set brand = brand || ${db().json({ services, about: str(body.about, 90) })} where id = ${id}`;
       return { ok: true };
     }
     if (body.kind === 'style') {

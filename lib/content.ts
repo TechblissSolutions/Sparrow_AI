@@ -155,7 +155,7 @@ export const tuneDna = (dna: unknown, feedback: string) => askJson<Dna>(
 ${block('current DNA', dna)}
 ${block('feedback', feedback)}`, 0.2);
 
-export type Creative = { channel?: string; subline?: string; points?: string[]; festival?: boolean; language?: string; headline?: string; primary_text?: string; cta?: string; hashtags?: string[]; subject?: string; preheader?: string; paragraphs?: string[]; image_prompt: string; label: string };
+export type Creative = { channel?: string; subline?: string; support?: string; points?: string[]; festival?: boolean; language?: string; headline?: string; primary_text?: string; cta?: string; hashtags?: string[]; subject?: string; preheader?: string; paragraphs?: string[]; image_prompt: string; label: string };
 
 export const LANGUAGES = STUDIO_LANGUAGES;
 
@@ -168,9 +168,9 @@ export const CHANNELS: Record<string, string> = {
 export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '') {
   const shape = {
     ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',
-    social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"points" (0-3 labels of <=3 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
+    social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"support" (one sentence of <=12 words on what the business does for the reader),"points" (0-3 labels of <=3 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
     email: '2 marketing emails with different angles: {"label","subject","preheader","headline","paragraphs":[],"cta","image_prompt"}',
-    whatsapp: '3 WhatsApp broadcast messages with different angles: {"label","headline" (<=6 words, set on the artwork),"subline" (<=10 words),"primary_text" (the message, at most 400 characters, friendly, one clear action, no hashtags),"cta","hashtags":[],"image_prompt"}',
+    whatsapp: '3 WhatsApp broadcast messages with different angles: {"label","headline" (<=6 words, set on the artwork),"subline" (<=10 words),"support" (<=12 words),"primary_text" (the message, at most 400 characters, friendly, one clear action, no hashtags),"cta","hashtags":[],"image_prompt"}',
     reel: '3 short-video (Reel or Short) concepts of 20 to 30 seconds: {"label","headline" (the on-screen hook, <=8 words),"subline" (<=10 words),"primary_text" (the script as numbered scenes, each as "1. Visual: ... Voice: ...", separated by blank lines, 5 to 7 scenes),"hashtags":[],"cta","image_prompt" (the cover frame)}',
   }[kind];
   const channelNote = kind === 'social' && CHANNELS[channel] ? `This is for ${CHANNELS[channel]}` : '';
@@ -182,7 +182,7 @@ Return {"items":[...]}. "cta" is at most 4 words.
 ${channelNote}
 ${ART}
 ${occasion}
-Write "headline", "subline", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
+Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${block('brief', brief || 'Promote the main offer')}
 ${block('business', client.profile)}
 ${block('strategy', client.strategy)}

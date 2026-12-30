@@ -3,8 +3,7 @@ import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import { db } from './db';
 import type { Guide } from './guide';
 import type { Copy } from './artwork';
-import { typesetLayers } from './typeset';
-import type { Layout } from './looks';
+import { frameLayers, frameLogoBox } from './frame';
 
 export const LOGO_POSITIONS = ['auto', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'none'];
 const position = (brand: any): string => (LOGO_POSITIONS.includes(brand.logo_position) ? brand.logo_position : 'auto');
@@ -81,7 +80,7 @@ async function busyness(art: Buffer, left: number, top: number, width: number, h
   return strong / (width * height);
 }
 
-async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: number, guide?: Guide, topOnly = false): Promise<OverlayOptions[]> {
+async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: number, guide?: Guide, frame?: { width: number; height: number; top: number }): Promise<OverlayOptions[]> {
   const side = Math.min(W, H);
   const trimmed = await sharp(await cutBackground(file)).trim().toBuffer();
   const meta = await sharp(trimmed).metadata();
@@ -89,7 +88,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   const box = guide?.logo.mark_box;
   const hasMotto = !!guide?.logo.has_tagline && !!box;
   // Whole logo with its motto, or only the symbol and name? The motto stays only if it would still be readable at this size.
-  const fullScale = Math.min((side * 0.4) / cw, (side * 0.16) / ch);
+  const fullScale = frame ? Math.min(frame.width / cw, frame.height / ch) : Math.min((side * 0.4) / cw, (side * 0.16) / ch);
   const readable = !hasMotto || guide!.logo.tagline_ratio * ch * fullScale >= side * 0.012;
   const markOnly = hasMotto && (guide!.logo_use === 'mark' || (guide!.logo_use === 'auto' && !readable));
   let source = trimmed;
@@ -97,7 +96,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
     const left = Math.min(cw - 1, Math.max(0, Math.round(box[0] * cw))), top = Math.min(ch - 1, Math.max(0, Math.round(box[1] * ch)));
     source = await sharp(trimmed).extract({ left, top, width: Math.max(1, Math.min(cw - left, Math.round(box[2] * cw))), height: Math.max(1, Math.min(ch - top, Math.round(box[3] * ch))) }).trim().toBuffer();
   }
-  const logo = await sharp(source).resize(Math.round(side * (markOnly ? 0.3 : 0.4)), Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const logo = await sharp(source).resize(frame?.width ?? Math.round(side * (markOnly ? 0.3 : 0.4)), frame?.height ?? Math.round(side * (markOnly ? 0.14 : 0.16)), { fit: 'inside', kernel: 'lanczos3', withoutEnlargement: !frame }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width, height } = logo.info;
   const margin = Math.round(side * 0.045);
   const spot = (where: string) => ({
@@ -106,9 +105,11 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   });
   const score = (at: { left: number; top: number }) => busyness(art, at.left, at.top, width, height);
   let at: { left: number; top: number };
-  if (p === 'auto') {
+  if (frame) {
+    at = { left: Math.round((W - width) / 2), top: frame.top };
+  } else if (p === 'auto') {
     // The calmest spot wins; top left is preferred when several are equally calm.
-    const order = topOnly ? ['top-left', 'top-center', 'top-right'] : ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right'];
+    const order = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right'];
     const scores = await Promise.all(order.map(async (o, i) => (await score(spot(o))) + i * 0.004));
     at = spot(order[scores.indexOf(Math.min(...scores))]);
   } else {
@@ -120,7 +121,7 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   }
 
   const under = (await sharp(await sharp(art).extract({ ...at, width, height }).toBuffer()).removeAlpha().stats()).channels;
-  const behind = lum(under[0].mean, under[1].mean, under[2].mean);
+  const behind = frame ? 20 : lum(under[0].mean, under[1].mean, under[2].mean);
   // The logo's own colours are never changed, except a black, grey or white logo that would vanish: it is switched as a whole.
   const px = Buffer.from(logo.data);
   let solid = 0, neutral = 0, faint = 0;
@@ -211,25 +212,25 @@ export async function encode(pipeline: Sharp) {
   return out;
 }
 
-/** Adds the real logo and contact strip to a finished design. */
-export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean; layout?: Layout }) {
+/** Adds the branding to a finished design: the full brand frame, or only logo and contact strip when the AI drew the words. */
+export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean }) {
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
   const id = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
-  // With printed text the lower part belongs to the headline, so the logo stays at the top.
-  const p = text && position(client.brand).startsWith('bottom') ? position(client.brand).replace('bottom', 'top') : position(client.brand);
+  const p = position(client.brand);
   try {
     img = await enlarge(img);
     const { width: W = 0, height: H = 0 } = await sharp(img.data).metadata();
     const layers: OverlayOptions[] = [];
-    const strip = footer(client.brand, colour, W, H);
     if (text) {
-      try { layers.push(...(await typesetLayers(text.copy, text.detailed, W, H, guide?.palette, strip ? Math.round(H * 0.09) : 0, text.layout))); }
-      catch (e) { console.error('Text could not be printed on the image:', (e as Error).message); }
+      try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette))); }
+      catch (e) { console.error('The brand frame could not be drawn:', (e as Error).message); }
+    } else {
+      const strip = footer(client.brand, colour, W, H);
+      if (strip) layers.push(strip);
     }
-    if (strip) layers.push(strip);
     if (id && p !== 'none') {
       const [m] = await db()`select data from media where id = ${id} and client_id = ${client.id}`;
-      if (m) try { layers.push(...(await logoLayers(img.data, m.data, p, W, H, guide, !!text))); }
+      if (m) try { layers.push(...(await logoLayers(img.data, m.data, p, W, H, guide, text ? frameLogoBox(W, H) : undefined))); }
       catch (e) { console.error('Logo could not be added to the image:', (e as Error).message); }
     }
     if (!layers.length) return img;
