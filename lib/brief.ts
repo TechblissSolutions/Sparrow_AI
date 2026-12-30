@@ -26,6 +26,8 @@ Return {"subject","goal","occasion","audience","facts":[],"tone","visual","avoid
     'THE BRIEF DECIDES THE CONTENT. Every item, headline, sentence and image_prompt must be clearly about it. The business information only says who is speaking; never replace the brief with a general sales post. Follow any instruction written in the brief.',
     `<source name="brief">\n${text}\n</source>`,
     reading ? `<source name="what the brief asks for">\n${JSON.stringify(reading)}\n</source>\nKeep every fact exactly as given. Make the image_prompt show the "visual" idea.` : '',
+    'Never copy the brief as typed into a headline. Write every headline as finished copy with correct capital letters (Title Case in English).',
+    reading?.goal === 'greeting' ? 'The headline is the full greeting as people say it, for example "Happy New Year 2027" for a brief that says "new year 2027".' : '',
     reading?.goal === 'greeting' ? 'This is a greeting: warm wishes for the occasion, with no selling, no offer and no sales call to action.' : '',
   ].filter(Boolean).join('\n');
   return { reading, rules };

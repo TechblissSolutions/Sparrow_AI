@@ -188,7 +188,7 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const { reading, rules } = await readBrief(client, brief);
   festival = festival || reading?.goal === 'greeting';
   const occasion = festival
-    ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the occasion name, "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
+    ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the greeting in Title Case (for example "Happy New Year 2027"), "subline" a short heartfelt wish, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" describes the traditional scene, symbols and decorations of that occasion accurately.'
     : '';
   const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.

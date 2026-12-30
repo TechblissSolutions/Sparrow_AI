@@ -313,6 +313,9 @@ await diy(`clients/${d}/marks`, 'POST', { kind: 'contact', phone: '+91 90000 111
 const saved = (await diy(`clients/${d}`)).client.brand;
 assert.deepEqual([saved.contact.phone, saved.contact.cta, saved.contact_checked], ['+91 90000 11111', 'Book a site visit', true]);
 ok('contact details are read from a website, and typed ones are kept');
+const { headlineCase } = await import('../lib/frame.ts');
+assert.deepEqual(['new year 2027', 'festival of lights', 'GST filing made easy'].map(headlineCase), ['New Year 2027', 'Festival of Lights', 'GST filing made easy']);
+ok('a headline typed in small letters gets title capitals');
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);

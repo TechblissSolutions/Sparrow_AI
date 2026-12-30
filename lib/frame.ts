@@ -18,6 +18,10 @@ const FACES = {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // AI text often carries special hyphens and spaces that the brand fonts cannot draw.
 const clean = (v: unknown, max: number) => { const t = String(v ?? '').replace(/[\u2010-\u2012\u2212]/g, '-').replace(/\u00AD/g, '').replace(/\s+/g, ' ').trim(); return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, ''); };
+const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+/** A headline typed all in small letters gets title capitals. One that already has any capital is left as written. */
+export const headlineCase = (value: string) => (/\p{Lu}/u.test(value) ? value
+  : value.split(' ').map((w, i) => (i && SMALL.has(w) ? w : w.replace(/\p{L}/u, (c) => c.toUpperCase()))).join(' '));
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}">${body}</svg>`);
 
 async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
@@ -91,7 +95,7 @@ export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H 
 export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark'): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
-  const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80);
+  const headline = headlineCase(clean(copy.headline, 70)), subline = clean(copy.subline, 80);
   const support = clean(copy.support || client.brand?.about, 90), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
