@@ -78,7 +78,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${dark}" stop-opacity="0.82"/><stop offset="1" stop-color="${dark}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
 
   const box = frameLogoBox(W, H);
-  let y = box.top + box.height + Math.round(24 * u);
+  let y = box.top + box.height + Math.round(38 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
     const mask = await fitted(headline, 'title', 80 * u, width, (headline.length <= 22 ? 115 : 190) * u);

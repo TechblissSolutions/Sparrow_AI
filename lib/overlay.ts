@@ -139,6 +139,12 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
   }
   const mark = await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
   if (!hard) return [{ input: mark, ...at }];
+  // On the frame's dark header a glow looks like blur: a dark logo sits on a clean light plate instead, colours untouched.
+  if (frame && behind < 140) {
+    const x = Math.round(height * 0.14), y = Math.round(height * 0.08);
+    const plate = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width + 2 * x}" height="${height + 2 * y}"><rect width="100%" height="100%" rx="${Math.round(height * 0.16)}" fill="#FFFFFF"/></svg>`);
+    return [{ input: plate, left: Math.max(0, at.left - x), top: Math.max(0, at.top - y) }, { input: mark, ...at }];
+  }
   // Only when a coloured logo is hard to see: a faint shadow of its own shape, without any visible patch.
   const shade = Buffer.from(px);
   for (let i = 0; i < shade.length; i += 4) { shade.fill(behind < 140 ? 255 : 0, i, i + 3); shade[i + 3] = Math.round(shade[i + 3] * 0.55); }
