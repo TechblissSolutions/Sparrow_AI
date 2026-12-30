@@ -4,6 +4,7 @@ import { db } from './db';
 import type { Guide } from './guide';
 import type { Copy } from './artwork';
 import { typesetLayers } from './typeset';
+import type { Layout } from './looks';
 
 export const LOGO_POSITIONS = ['auto', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'none'];
 const position = (brand: any): string => (LOGO_POSITIONS.includes(brand.logo_position) ? brand.logo_position : 'auto');
@@ -60,6 +61,13 @@ export async function cutBackground(data: Buffer) {
       }
       if (area.length < w * h * 0.02) for (const p of area) px[p * 4 + 3] = 0;
     }
+    // Edge pixels that are part background become part transparent, so no hard or pale fringe is left.
+    const clear = Uint8Array.from({ length: w * h }, (_, p) => (px[p * 4 + 3] === 0 ? 1 : 0));
+    for (let p = 0; p < w * h; p++) {
+      if (clear[p] || !((p % w && clear[p - 1]) || (p % w < w - 1 && clear[p + 1]) || (p >= w && clear[p - w]) || (p < w * (h - 1) && clear[p + w]))) continue;
+      const d = Math.abs(px[p * 4] - bg[0]) + Math.abs(px[p * 4 + 1] - bg[1]) + Math.abs(px[p * 4 + 2] - bg[2]);
+      if (d < 150) px[p * 4 + 3] = Math.round((255 * d) / 150);
+    }
   }
   return sharp(px, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
 }
@@ -113,16 +121,26 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
 
   const under = (await sharp(await sharp(art).extract({ ...at, width, height }).toBuffer()).removeAlpha().stats()).channels;
   const behind = lum(under[0].mean, under[1].mean, under[2].mean);
-  // No box or glow. Black, grey or white parts that would vanish are switched to white or near-black; brand colours are kept.
+  // The logo's own colours are never changed, except a black, grey or white logo that would vanish: it is switched as a whole.
   const px = Buffer.from(logo.data);
+  let solid = 0, neutral = 0, faint = 0;
   for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue;
     const [r, g, b] = px.subarray(i, i + 3);
-    if (Math.max(r, g, b) - Math.min(r, g, b) < 60 && Math.abs(lum(r, g, b) - behind) < 110) px.fill(behind < 140 ? 255 : 20, i, i + 3);
+    solid++;
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 60) neutral++;
+    if (Math.abs(lum(r, g, b) - behind) < 70) faint++;
+  }
+  const hard = solid > 0 && faint / solid > 0.25;
+  if (hard && neutral / solid > 0.98) {
+    for (let i = 0; i < px.length; i += 4) px.fill(behind < 140 ? 255 : 20, i, i + 3);
+    return [{ input: await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
   }
   const mark = await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
-  // A faint shadow of the logo's own shape separates it from the picture without any visible patch.
+  if (!hard) return [{ input: mark, ...at }];
+  // Only when a coloured logo is hard to see: a faint shadow of its own shape, without any visible patch.
   const shade = Buffer.from(px);
-  for (let i = 0; i < shade.length; i += 4) { shade.fill(behind < 140 ? 0 : 255, i, i + 3); shade[i + 3] = Math.round(shade[i + 3] * 0.7); }
+  for (let i = 0; i < shade.length; i += 4) { shade.fill(behind < 140 ? 255 : 0, i, i + 3); shade[i + 3] = Math.round(shade[i + 3] * 0.55); }
   const halo = await sharp(shade, { raw: { width, height, channels: 4 } }).extend({ top: 12, bottom: 12, left: 12, right: 12, background: { r: 0, g: 0, b: 0, alpha: 0 } }).blur(5).png().toBuffer();
   return [{ input: halo, left: Math.max(0, at.left - 12), top: Math.max(0, at.top - 12) }, { input: mark, ...at }];
 }
@@ -194,7 +212,7 @@ export async function encode(pipeline: Sharp) {
 }
 
 /** Adds the real logo and contact strip to a finished design. */
-export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean }) {
+export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean; layout?: Layout }) {
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
   const id = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
   // With printed text the lower part belongs to the headline, so the logo stays at the top.
@@ -205,7 +223,7 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
     const layers: OverlayOptions[] = [];
     const strip = footer(client.brand, colour, W, H);
     if (text) {
-      try { layers.push(...(await typesetLayers(text.copy, text.detailed, W, H, guide?.palette, strip ? Math.round(H * 0.09) : 0))); }
+      try { layers.push(...(await typesetLayers(text.copy, text.detailed, W, H, guide?.palette, strip ? Math.round(H * 0.09) : 0, text.layout))); }
       catch (e) { console.error('Text could not be printed on the image:', (e as Error).message); }
     }
     if (strip) layers.push(strip);

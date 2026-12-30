@@ -19,7 +19,11 @@ async function fetchPublic(input: string, max: number) {
 /** Re-encodes to PNG, so nothing executable (such as script inside an SVG) is ever served from this app. */
 export async function toPng(data: Buffer) {
   if (data.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0]))) return { mime: 'image/x-icon', data }; // .ico
-  try { return { mime: 'image/png', data: await sharp(data, { limitInputPixels: 25_000_000 }).resize(600, 600, { fit: 'inside', withoutEnlargement: true }).png().toBuffer() }; }
+  try {
+    // An SVG is drawn large, so the logo stays sharp on a 2048 px design.
+    const vector = /<svg[\s>]/i.test(data.subarray(0, 1000).toString('utf8'));
+    return { mime: 'image/png', data: await sharp(data, { limitInputPixels: 25_000_000, ...(vector ? { density: 288 } : {}) }).resize(1200, 1200, { fit: 'inside', withoutEnlargement: true }).png().toBuffer() };
+  }
   catch { return null; }
 }
 
