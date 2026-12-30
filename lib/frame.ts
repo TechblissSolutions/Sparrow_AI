@@ -6,12 +6,13 @@ import type { Copy } from './artwork';
 import type { Palette } from './guide';
 
 const font = (file: string) => join(process.cwd(), 'assets', 'fonts', file);
+// Normal-width faces: very wide display fonts looked stretched on the finished designs.
 const FACES = {
-  title: { family: 'Syne ExtraBold,', file: font('syne-latin-800-normal.ttf') },
-  strong: { family: 'Syne Bold', file: font('syne-latin-700-normal.ttf') },
+  title: { family: 'Poppins Bold', file: font('Poppins_700Bold.ttf') },
+  strong: { family: 'Poppins SemiBold', file: font('Poppins_600SemiBold.ttf') },
   body: { family: 'DM Sans Medium', file: font('dm-sans-latin-500-normal.ttf') },
   label: { family: 'DM Sans Bold', file: font('dm-sans-latin-700-normal.ttf') },
-  // For Hindi and other scripts, which the two brand fonts do not cover.
+  // For Hindi and other scripts, which DM Sans does not cover.
   other: { family: 'Poppins Bold', file: font('Poppins_700Bold.ttf') },
 };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -21,7 +22,7 @@ const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="htt
 
 async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
   const f = FACES[/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014]*$/.test(value) ? face : 'other'];
-  const png = await sharp({ text: { text: `<span foreground="${colour}">${esc(value)}</span>`, font: `${f.family} ${Math.round(size)}`, fontfile: f.file, width: Math.round(width), align: 'centre', rgba: true } }).png().toBuffer();
+  const png = await sharp({ text: { text: `<span foreground="${colour}"${face === 'title' ? ' line_height="0.88"' : ''}>${esc(value)}</span>`, font: `${f.family} ${Math.round(size)}`, fontfile: f.file, width: Math.round(width), align: 'centre', rgba: true } }).png().toBuffer();
   const m = await sharp(png).metadata();
   return { png, w: m.width ?? 1, h: m.height ?? 1 };
 }
@@ -30,6 +31,14 @@ async function text(value: string, face: keyof typeof FACES, size: number, width
 async function fitted(value: string, face: keyof typeof FACES, size: number, width: number, height: number, colour?: string) {
   let s = size, t = await text(value, face, s, width, colour);
   while ((t.h > height || t.w > width) && s > size * 0.45) { s *= 0.92; t = await text(value, face, s, width, colour); }
+  // Wrapped text is narrowed while it keeps the same number of lines, so no line is left with one or two words.
+  if (t.h > s * 1.7) {
+    for (let w = width * 0.94; w > width * 0.5; w *= 0.94) {
+      const narrow = await text(value, face, s, w, colour);
+      if (narrow.h > t.h * 1.05 || narrow.w > w * 1.02) break;
+      t = narrow;
+    }
+  }
   return t;
 }
 
@@ -93,19 +102,19 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${dark}" stop-opacity="0.82"/><stop offset="1" stop-color="${dark}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
 
   const box = frameLogoBox(W, H);
-  let y = box.top + box.height + Math.round(38 * u);
+  let y = box.top + box.height + Math.round(44 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
-    const mask = await fitted(headline, 'title', 80 * u, width, (headline.length <= 22 ? 115 : 190) * u);
+    const mask = await fitted(headline, 'title', 76 * u, width, (headline.length <= 22 ? 125 : 215) * u);
     const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${accent}"/><stop offset="0.5" stop-color="#FFD978"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
     layers.push({ input: await sharp(fill).composite([{ input: mask.png, blend: 'dest-in' }]).png().toBuffer(), left: centre(mask.w), top: y });
-    y += mask.h + Math.round(22 * u);
+    y += mask.h + Math.round(34 * u);
   }
-  for (const [value, face, size, colour] of [[subline, 'strong', 34, '#FFFFFF'], [support, 'body', 25, '#EDE7F3']] as const) {
+  for (const [value, face, size, colour] of [[subline, 'strong', 32, '#FFFFFF'], [support, 'body', 27, '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);
     layers.push({ input: t.png, left: centre(t.w), top: y });
-    y += t.h + Math.round(16 * u);
+    y += t.h + Math.round(24 * u);
   }
   if (cta) {
     const t = await fitted(cta, 'label', 24 * u, width * 0.6, 50 * u);

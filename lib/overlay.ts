@@ -132,18 +132,17 @@ async function logoLayers(art: Buffer, file: Buffer, p: string, W: number, H: nu
     if (Math.max(r, g, b) - Math.min(r, g, b) < 60) neutral++;
     if (Math.abs(lum(r, g, b) - behind) < 70) faint++;
   }
-  const hard = solid > 0 && faint / solid > 0.25;
+  const hard = solid > 0 && faint / solid > (frame ? 0.12 : 0.25);
   if (hard && neutral / solid > 0.98) {
     for (let i = 0; i < px.length; i += 4) px.fill(behind < 140 ? 255 : 20, i, i + 3);
     return [{ input: await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
   }
   const mark = await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
   if (!hard) return [{ input: mark, ...at }];
-  // On the frame's dark header a glow looks like blur: a dark logo sits on a clean light plate instead, colours untouched.
+  // On the frame's dark header the logo is blended in, without a box: its dark parts turn white and its bright colours stay.
   if (frame && behind < 140) {
-    const x = Math.round(height * 0.14), y = Math.round(height * 0.08);
-    const plate = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width + 2 * x}" height="${height + 2 * y}"><rect width="100%" height="100%" rx="${Math.round(height * 0.16)}" fill="#FFFFFF"/></svg>`);
-    return [{ input: plate, left: Math.max(0, at.left - x), top: Math.max(0, at.top - y) }, { input: mark, ...at }];
+    for (let i = 0; i < px.length; i += 4) if (lum(px[i], px[i + 1], px[i + 2]) < behind + 75 && Math.max(px[i], px[i + 1], px[i + 2]) < 170) px.fill(255, i, i + 3);
+    return [{ input: await sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer(), ...at }];
   }
   // Only when a coloured logo is hard to see: a faint shadow of its own shape, without any visible patch.
   const shade = Buffer.from(px);
