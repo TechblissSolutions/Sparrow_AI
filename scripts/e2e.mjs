@@ -316,6 +316,22 @@ ok('contact details are read from a website, and typed ones are kept');
 const { headlineCase } = await import('../lib/frame.ts');
 assert.deepEqual(['new year 2027', 'festival of lights', 'GST filing made easy'].map(headlineCase), ['New Year 2027', 'Festival of Lights', 'GST filing made easy']);
 ok('a headline typed in small letters gets title capitals');
+{
+const { upcoming } = await import('../lib/occasions.ts');
+const festivals = upcoming('2026-12-30');
+assert.deepEqual([festivals[0].name, festivals[0].days, festivals[0].brief], ['New Year', 2, 'Happy New Year 2027 greeting']);
+assert.ok(festivals.some((o) => o.name === 'Lohri') && festivals.every((o) => o.days <= 30));
+ok('upcoming festivals are found with the days left');
+const before = (await diy(`clients/${d}`)).posts;
+await diy(`clients/${d}/calendar-reset`, 'POST', { scope: 'day' }, 400);
+await diy(`clients/${d}/calendar-reset`, 'POST', { scope: 'day', date: '2001-01-01' });
+assert.equal((await diy(`clients/${d}`)).posts.length, before.length);
+const cleared = await diy(`clients/${d}/calendar-reset`, 'POST', { scope: 'all' });
+const left = (await diy(`clients/${d}`)).posts;
+assert.equal(cleared.removed, before.length - left.length);
+assert.ok(left.every((p) => ['scheduled', 'scheduling'].includes(p.status)));
+ok('the calendar can be reset by day or entirely, keeping scheduled posts');
+}
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);

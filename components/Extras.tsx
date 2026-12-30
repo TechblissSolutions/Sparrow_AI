@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { api } from './api';
 import { IMAGE_MODELS, STUDIO_LANGUAGES } from '@/lib/models';
 import Tilt from './Tilt';
+import Occasions from './Occasions';
+import Reel from './Reel';
 import { Fun, Skeletons } from './Waiting';
 
 type Run = (label: string, job: () => Promise<unknown>) => Promise<void>;
@@ -24,7 +26,7 @@ export const KINDS: { id: string; label: string; hint: string; aspect: string; p
 ];
 const FESTIVALS = ['Diwali', 'Holi', 'Eid', 'Raksha Bandhan', 'Navratri', 'Chhath Puja', 'Christmas', 'New Year', 'Independence Day'];
 
-export function Overview({ data, go, start }: Props & { go: (tab: string) => void; start: (kind: string) => void }) {
+export function Overview({ data, admin, run, busy, go, start }: Props & { go: (tab: string) => void; start: (kind: string) => void }) {
   const posts = data.posts;
   const count = (s: string[]) => posts.filter((p: any) => s.includes(p.status)).length;
   const week = posts.filter((p: any) => { const d = Date.parse(p.scheduled_at) - Date.now(); return d > 0 && d < 7 * 864e5; });
@@ -49,6 +51,7 @@ export function Overview({ data, go, start }: Props & { go: (tab: string) => voi
       <div className="hero">
         <div><h2>What would you like to create?</h2><div className="muted">Pick one. Sparrow writes it and designs it in your brand colours and logo.</div></div>
       </div>
+      {(admin || data.client.mode === 'diy' || data.client.strategy?.client_studio === true) && <Occasions data={data} run={run} busy={busy} done={() => go('Studio')} />}
       <div className="tiles">
         {KINDS.map((k) => <Tilt key={k.id} max={8}><button className="tile" onClick={() => start(k.id)}><b>{k.label}</b><span>{k.hint}</span></button></Tilt>)}
         <Tilt max={8}><button className="tile alt" onClick={() => start('plan')}><b>Plan the week</b><span>Posts and blogs on a calendar</span></button></Tilt>
@@ -275,6 +278,7 @@ function CreativeCard({ c, data, allowed, run, busy, redo, working }: { c: any; 
         {allowed && <button disabled={busy} onClick={redo}>New image</button>}
         {allowed && <button disabled={busy} onClick={() => confirm('Delete this design?') && run('Deleting', () => api(`creatives/${c.id}`, 'DELETE'))}>Delete</button>}
       </div>
+      {c.media_id && c.kind !== 'email' && <Reel media={c.media_id} name={`reel-${c.id}`} />}
       {allowed && c.kind !== 'email' && accounts.length > 0 && (
         <form className="row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Adding to the calendar', () => api(`creatives/${c.id}/calendar`, 'POST', f)); }}>
           <select name="account_id" aria-label="Account">{accounts.map((a: any) => <option key={a.id} value={a.id}>{a.platform}: {a.name}</option>)}</select>

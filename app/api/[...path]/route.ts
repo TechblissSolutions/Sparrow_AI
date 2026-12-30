@@ -264,6 +264,19 @@ const routes: [string, RegExp, Handler][] = [
     await db()`update posts set scheduled_at = ${zoned(body.date, body.time, client.timezone)} where id = ${id}`;
     return { ok: true };
   }],
+  // Clears the calendar: one day, one week or all of it. Scheduled and published posts are never removed.
+  ['POST', /^clients\/(\d+)\/calendar-reset$/, async ({ user, body, ids: [id] }) => {
+    const c = await getClient(user, id);
+    assertManage(user, c);
+    const scope = ['day', 'week', 'all'].includes(body.scope) ? body.scope : fail(400, 'Choose what to clear');
+    if (scope !== 'all' && !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) fail(400, 'Choose a date');
+    const from = scope === 'all' ? '0001-01-01' : String(body.date);
+    const days = scope === 'all' ? 3_700_000 : scope === 'week' ? 7 : 1;
+    const gone = await db()`delete from posts where client_id = ${id} and status not in ('scheduling','scheduled')
+      and (scheduled_at at time zone ${c.timezone})::date >= ${from}::date and (scheduled_at at time zone ${c.timezone})::date < ${from}::date + ${days}::int returning id`;
+    return { removed: gone.length, warning: `${gone.length} post(s) removed. Scheduled and published posts were kept.` };
+  }],
+
   ['DELETE', /^posts\/(\d+)$/, async ({ user, ids: [id] }) => {
     const { post, client } = await getPost(user, id);
     assertManage(user, client);

@@ -1,4 +1,5 @@
 'use client';
+import Reel from './Reel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, jobSignal } from './api';
 import { BrandDna, Chat, Overview, Studio } from './Extras';
@@ -96,6 +97,10 @@ function Calendar({ data, admin, run, busy }: Props) {
   const [week, setWeek] = useState(monday(first ? parts(first.scheduled_at, tz).date : today));
   const [open, setOpen] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearDay, setClearDay] = useState(today);
+  const clear = (scope: 'day' | 'week' | 'all', what: string) => confirm(`Remove all unscheduled posts ${what}? This cannot be undone.`)
+    && run('Clearing the calendar', () => api(`clients/${data.client.id}/calendar-reset`, 'POST', { scope, date: scope === 'week' ? week : clearDay }));
   const post = data.posts.find((p: any) => p.id === open);
   const active = data.accounts.filter((a: any) => a.active);
   const pending = data.posts.filter((p: any) => p.status === 'planned' || p.status === 'changes');
@@ -129,9 +134,23 @@ function Calendar({ data, admin, run, busy }: Props) {
             for (const p of approved) await api(`posts/${p.id}/schedule`, 'POST');
           })}>Schedule all approved</button>}
           {admin && pending.length > 0 && <button disabled={busy} onClick={writeAll}>Write {pending.length} pending with images</button>}
+          {admin && <button onClick={() => setClearing(!clearing)}>Reset calendar</button>}
           {admin && <button className="primary" onClick={() => setPlanning(!planning)}>Plan content</button>}
         </div>
       </div>
+
+      {clearing && admin && (
+        <div className="card">
+          <h3>Reset calendar</h3>
+          <div className="muted">Removes planned, review and approved posts. Scheduled and published posts stay.</div>
+          <div className="row" style={{ marginTop: 10 }}>
+            <input type="date" value={clearDay} onChange={(e) => setClearDay(e.target.value)} aria-label="Day to clear" style={{ width: 'auto' }} />
+            <button disabled={busy || !clearDay} onClick={() => clear('day', `on ${pretty(clearDay)}`)}>Clear this day</button>
+            <button disabled={busy} onClick={() => clear('week', `in the week of ${pretty(week)}`)}>Clear week shown</button>
+            <button disabled={busy} onClick={() => clear('all', 'in the whole calendar')}>Clear everything</button>
+          </div>
+        </div>
+      )}
 
       {planning && admin && (
         <form className="card" onSubmit={(e) => {
@@ -249,6 +268,7 @@ function Version({ v, post, admin, run, busy, locked }: { v: any; post: any; adm
     <article className={`version${chosen ? ' chosen' : ''}`}>
       <div className="row between"><h3>{v.label}</h3>{chosen && <span className="tag approved">Selected</span>}</div>
       {v.media_id && <img src={`/api/media/${v.media_id}`} alt={c.image_prompt} />}
+      {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} />}
       {edit ? (
         <form onSubmit={(e) => { e.preventDefault(); const f = field(e.currentTarget); run('Saving', async () => { await api(`versions/${v.id}`, 'PATCH', f); setEdit(false); }); }}>
           {post.channel === 'blog' && <input name="title" defaultValue={c.title} aria-label="Title" />}
