@@ -83,19 +83,31 @@ async function groqJson<T>(prompt: string, temperature: number, long: boolean): 
   } catch (e) { console.error(`Groq ${model} request failed:`, (e as Error).message); return null; }
 }
 
-export async function askJson<T>(prompt: string, temperature = 0.7, long = false): Promise<T> {
-  if (process.env.GROQ_API_KEY) {
+const askGemini = (prompt: string, temperature: number) => call([TEXT_MODEL(), process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite'], {
+  systemInstruction: { parts: [{ text: SYSTEM }] },
+  contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  generationConfig: { responseMimeType: 'application/json', temperature },
+});
+const replyText = (data: any): string => (data?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
+
+/** `writer: 'gemini'` is for post copy: Gemini writes it, and Groq takes over only if Gemini fails. */
+export async function askJson<T>(prompt: string, temperature = 0.7, long = false, writer: 'groq' | 'gemini' = 'groq'): Promise<T> {
+  const groq = !!process.env.GROQ_API_KEY;
+  if (writer === 'gemini' && process.env.GEMINI_API_KEY) {
+    const r = await askGemini(prompt, temperature);
+    const out = r.ok ? parse<T>(replyText(r.data)) : null;
+    if (out) return out;
+    console.error(`Gemini writing unavailable (${r.status}).`);
+    if (!groq) fail(502, r.ok ? 'The AI reply was not readable. Try again.' : `AI service error ${r.status}: ${r.data?.error?.message ?? 'unknown'}`);
+  }
+  if (groq) {
     const out = await groqJson<T>(prompt, temperature, long);
     if (out) return out;
-    if (!process.env.GEMINI_API_KEY) fail(502, 'Text generation failed');
+    if (writer === 'gemini' || !process.env.GEMINI_API_KEY) fail(502, 'Text generation failed');
   }
-  const r = await call([TEXT_MODEL(), process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite'], {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: 'application/json', temperature },
-  });
+  const r = await askGemini(prompt, temperature);
   if (!r.ok) fail(502, `AI service error ${r.status}: ${r.data?.error?.message ?? 'unknown'}`);
-  const text: string = (r.data?.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
+  const text = replyText(r.data);
   try { return JSON.parse(text.replace(/^```(json)?|```$/gm, '').trim()) as T; }
   catch { return fail(502, 'The AI reply was not readable. Try again.'); }
 }

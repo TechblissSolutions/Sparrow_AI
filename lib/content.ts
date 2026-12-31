@@ -1,5 +1,6 @@
 import { lookOf } from './looks';
 import { askJson, trendSearch } from './ai';
+import { plainPost } from './plain';
 import { readBrief, type Reading } from './brief';
 import { STUDIO_LANGUAGES } from './models';
 
@@ -129,8 +130,8 @@ ${brandBlocks(client, reading)}
 ${block('writing voice', account?.voice ?? {})}
 ${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
 ${block('current headlines', trends)}
-${block('change request', note || 'none')}`, 0.7, true);
-  return (out.versions ?? []).slice(0, 3).map((v) => (reading?.goal === 'greeting' ? { ...v, festival: true, cta: '' } : offTopic(reading) ? { ...v, off_offer: true } : v));
+${block('change request', note || 'none')}`, 0.7, true, 'gemini');
+  return (out.versions ?? []).slice(0, 3).map((raw) => (post.channel === 'blog' ? raw : plainPost(raw))).map((v) => (reading?.goal === 'greeting' ? { ...v, festival: true, cta: '' } : offTopic(reading) ? { ...v, off_offer: true } : v));
 }
 
 export { writeBlog } from './blog';
@@ -225,14 +226,14 @@ ${current}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
 ${brandBlocks(client, reading)}`;
-  let out = await askJson<{ items: Creative[] }>(prompt, 0.8, true);
+  let out = await askJson<{ items: Creative[] }>(prompt, 0.8, true, 'gemini');
   // A list of the wrong length is the most visible way to ignore the brief, so it is checked and asked for once more.
   const short = (o: { items?: Creative[] }) => count >= 2 && (o.items ?? []).slice(0, 3).some((x, i) => (lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`));
   if (short(out)) {
-    const again = await askJson<{ items: Creative[] }>(`${prompt}\nYOUR LAST ANSWER DID NOT GIVE ALL ${count}. Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`, 0.8, true);
+    const again = await askJson<{ items: Creative[] }>(`${prompt}\nYOUR LAST ANSWER DID NOT GIVE ALL ${count}. Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`, 0.8, true, 'gemini');
     if (!short(again)) out = again;
   }
-  return (out.items ?? []).slice(0, 3).map((x, i) => ({ ...x, language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
+  return (out.items ?? []).slice(0, 3).map((raw) => plainPost(raw)).map((x, i) => ({ ...x, language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
 }
 
 export const chatReply = (client: any, history: { role: string; body: string }[], posts: unknown) => askJson<{

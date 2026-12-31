@@ -96,10 +96,11 @@ export async function createImage(client: any, brief: string, aspect: string, re
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
   let check = await reviewDesign(made, appText ? {} : copy, guide, aspect);
-  // A design that fails the check is redrawn with the problems named. If the redraw is not better, the first one is kept.
-  const retries = process.env.IMAGE_REVIEW === 'off' ? 0 : Number(process.env.IMAGE_RETRIES ?? 2);
-  for (let i = 0; i < retries && !check.pass && Date.now() - started < Number(process.env.IMAGE_RETRY_WITHIN_MS ?? 120000); i++) {
+  // A design that fails the check is redrawn once, with the problems named. If the redraw is not better, the first one is kept.
+  const retries = process.env.IMAGE_REVIEW === 'off' ? 0 : Number(process.env.IMAGE_RETRIES ?? 1);
+  for (let i = 0; i < retries && !check.pass && Date.now() - started < Number(process.env.IMAGE_RETRY_WITHIN_MS ?? 130000); i++) {
     try {
+      console.log(`Redrawing a design: ${check.issues.join('; ')}`);
       const again = await makeImage(prompt(check.issues), aspect, reference, client.brand.image_model, style);
       const next = await reviewDesign(again, appText ? {} : copy, guide, aspect);
       if (next.pass || next.issues.length < check.issues.length) { made = again; check = next; }
