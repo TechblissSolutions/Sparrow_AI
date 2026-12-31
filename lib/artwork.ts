@@ -6,6 +6,12 @@ export type Copy = { headline?: string; subline?: string; points?: string[]; cta
 const noDigits = (t: string) => t.replace(/\b\d[\d,.:%/-]*\b/g, '').replace(/\b(calendar|date|year|poster|signboard|sign|banner|billboard|screen|dashboard|chart|graph|invoice|document|label|price tag)s?\b/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
 const clean = (s: unknown, max: number) => { const t = String(s ?? '').replace(/["\n]+/g, ' ').trim(); return t.length <= max ? t : ''; };
 
+/** The world every background of a brand is set in: its own industry, whatever the post is about. */
+export function industry(client: any) {
+  const what = [client.profile?.summary, (client.profile?.offerings ?? []).join(', ')].filter(Boolean).join(' Offerings: ').slice(0, 400);
+  return `${what || client.name}${client.timezone === 'Asia/Kolkata' ? ' (located in India)' : ''}`;
+}
+
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80), cta = copy.festival || !detailed ? '' : clean(copy.cta, 30);
   const points = (detailed && Array.isArray(copy.points) ? copy.points : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, 3);
@@ -15,7 +21,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     'You are an award-winning art director and graphic designer with more than 15 years of experience. Create a finished, post-ready campaign design, not a plain stock photo or a rough concept.',
     `Format: ${aspect}.`,
     `SUBJECT AND SCENE (follow this exactly; it is the heart of the design): ${appText ? noDigits(brief) : brief}`,
-    copy.off_offer ? '' : `Business: ${client.profile.summary ?? client.name}`,
+    `INDUSTRY BACKGROUND (required on every design, above any scene described): the background is a real, recognisable place from this business's own industry, so a viewer can tell the trade at a glance. Industry: ${industry(client)}. An occasion or topic happens in that place. Where the scene above names a landmark, monument, city skyline or other unrelated place, use an industry place instead${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. This is background only, not a sales message.`,
     client.dna?.visual_style && !copy.off_offer ? `Brand visual style: ${client.dna.visual_style}` : '',
     'COMPOSITION (most important): one single seamless full-bleed image that reaches all four edges. The scene itself is the background. Never place the photo inside a rectangle, card, frame, window or rounded box, and never use flat solid colour blocks, panels or split layouts.',
     `The scene dissolves gradually into ${styled ? 'calm sky or soft background' : tone === 'dark' ? 'a deep, rich, dark sky or soft shadow' : 'a bright, pale, airy sky or soft light'} at the top, with no visible edge. The logo and headline sit directly on that calm area. ${styled ? 'Take the light or dark mood from the style reference.' : `Keep the whole upper part ${tone}.`}`,
@@ -25,7 +31,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`
       : '',
     copy.festival
-      ? (appText ? `This is a festival greeting. Build the festive motif out of objects and symbols from this business (for example its services arranged as the occasion\'s centrepiece), as premium glossy 3D in the brand colours on a ${tone === 'light' ? 'bright, pale, warm' : 'deep dark'} background, with soft bokeh and reflections. No sales message and no words.` : 'This is a festival greeting. Make a warm, richly detailed, culturally accurate festive illustration with the traditional motifs, objects and decorations of this occasion, with an ornamental divider. Festive colours lead. No sales message, offices or technology.')
+      ? (appText ? 'This is a festival greeting. A premium real photograph of a place from the industry above, dressed for the occasion or with it in the sky (lights, diyas or fireworks as fits). The industry place is the hero and the festive touch supports it. No 3D icons or miniature models. No sales message and no words.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
       : look
       ? `${look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText
@@ -48,7 +54,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures, laboratory apparatus, whiteboards or handwritten notes, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
     appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
-    `Final reminder: the picture must clearly show this scene: ${appText ? noDigits(brief) : brief}`,
+    `Final reminder: show this idea, set in a real place from the business's industry: ${appText ? noDigits(brief) : brief}`,
   ].filter(Boolean).join('\n');
 }
 

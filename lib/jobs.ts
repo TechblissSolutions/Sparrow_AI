@@ -1,7 +1,7 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
 import { lookOf } from './looks';
-import { artPrompt, type Copy } from './artwork';
+import { artPrompt, type Copy, industry } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { reviewDesign } from './review';
@@ -95,14 +95,14 @@ export async function createImage(client: any, brief: string, aspect: string, re
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
-  let check = await reviewDesign(made, appText ? {} : copy, guide, aspect);
+  let check = await reviewDesign(made, appText ? {} : copy, guide, aspect, industry(client));
   // A design that fails the check is redrawn once, with the problems named. If the redraw is not better, the first one is kept.
   const retries = process.env.IMAGE_REVIEW === 'off' ? 0 : Number(process.env.IMAGE_RETRIES ?? 1);
   for (let i = 0; i < retries && !check.pass && Date.now() - started < Number(process.env.IMAGE_RETRY_WITHIN_MS ?? 130000); i++) {
     try {
       console.log(`Redrawing a design: ${check.issues.join('; ')}`);
       const again = await makeImage(prompt(check.issues), aspect, reference, client.brand.image_model, style);
-      const next = await reviewDesign(again, appText ? {} : copy, guide, aspect);
+      const next = await reviewDesign(again, appText ? {} : copy, guide, aspect, industry(client));
       if (next.pass || next.issues.length < check.issues.length) { made = again; check = next; }
     } catch (e) { console.error('Redraw failed, keeping the first design:', (e as Error).message); break; }
   }

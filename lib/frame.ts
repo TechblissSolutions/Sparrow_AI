@@ -105,15 +105,23 @@ export function contactLine(client: any): [string, string][] {
   return items.length ? items : [['web', String(client.name ?? '')]];
 }
 
+/** A line that is too long ends at a full phrase, never halfway through a sentence. */
+export const whole = (v: unknown, max = 110) => {
+  const t = String(v ?? '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max), stop = Math.max(...['.', ',', ';', ':'].map((c) => cut.lastIndexOf(c)));
+  return (stop > 30 ? cut.slice(0, stop) : cut.replace(/\s+\S*$/, '').replace(/(\s+(and|or|the|a|an|to|for|with|of|in|this|that|your|our|coming))+$/i, '')).replace(/[,;:]$/, '');
+};
+
 /** Where the logo goes inside the frame. */
 export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(440 * u), height: Math.round(132 * u), top: Math.round(32 * u) }; };
 
 export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark'): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
-  const headline = headlineCase(clean(copy.headline, 60)), subline = clean(copy.subline, 70);
+  const headline = headlineCase(clean(copy.headline, 60)), subline = whole(copy.subline);
   // One line under the headline is enough.
-  const support = subline || copy.off_offer ? '' : clean(copy.support || client.brand?.about, 70);
+  const support = subline || copy.off_offer ? '' : whole(copy.support || client.brand?.about);
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
   const width = W * 0.9;
