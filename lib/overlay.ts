@@ -188,7 +188,7 @@ export async function encode(pipeline: Sharp) {
 export async function clearTop(art: Buffer, W: number, H: number, tone: 'light' | 'dark') {
   const top = await sharp(art).extract({ left: 0, top: 0, width: W, height: Math.round(H * 0.34) }).removeAlpha().greyscale().toBuffer();
   const [c] = (await sharp(top).stats()).channels;
-  return c.stdev < 30 && (tone === 'light' ? c.mean > 185 : c.mean < 70);
+  return c.stdev < 30 && (tone === 'light' ? c.mean > 170 : c.mean < 70);
 }
 
 /** Adds the branding to a finished design: the full brand frame, or only logo and contact strip when the AI drew the words. */

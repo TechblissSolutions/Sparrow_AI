@@ -12,6 +12,10 @@ export function industry(client: any) {
   return `${what || client.name}${client.timezone === 'Asia/Kolkata' ? ' (located in India)' : ''}`;
 }
 
+/** Land, property and building trades are sold with open sky and greenery, not with a brand-colour wash over the whole picture. */
+export const outdoors = (client: any) => /\b(plots?|land|warehous\w*|industrial|propert\w*|real estate|realty|construction|builders?|farm\w*|agri\w*|landscap\w*|resorts?|homestay|solar)\b/i.test(industry(client));
+const NATURE = 'COLOURS (required): bright, true natural daylight colours, fresh and vivid: a clear blue sky that is very pale at the top with soft white clouds, rich green grass and trees, clean white and grey buildings. The brand colour appears only as a small accent on an object. No sepia, brown, orange or copper colour cast, no sunset and no night.';
+
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80), cta = copy.festival || !detailed ? '' : clean(copy.cta, 30);
   const points = (detailed && Array.isArray(copy.points) ? copy.points : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, 3);
@@ -24,10 +28,12 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     `Format: ${aspect}.`,
     `SUBJECT AND SCENE (follow this exactly; it is the heart of the design): ${appText ? noDigits(scene) : scene}`,
     `INDUSTRY BACKGROUND (required on every design, above any scene described): the hero object and everything around it belong to this business's own industry, so a viewer can tell the trade at a glance. The backdrop behind it may be clean sky or a smooth colour. Industry: ${industry(client)}. An occasion or topic happens in that place. Where the scene above names a landmark, monument, city skyline or other unrelated place, use an industry place instead${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. This is background only, not a sales message.`,
-    client.dna?.visual_style && !copy.off_offer ? `Brand visual style: ${client.dna.visual_style}` : '',
+    client.dna?.visual_style && !copy.off_offer && !outdoors(client) ? `Brand visual style: ${client.dna.visual_style}` : '',
     'COMPOSITION (most important): one single seamless full-bleed image that reaches all four edges. The scene itself is the background. Never place the photo inside a rectangle, card, frame, window or rounded box, and never use flat solid colour blocks, panels or split layouts.',
     `The scene dissolves gradually into ${styled ? 'calm sky or soft background' : tone === 'dark' ? 'a deep, rich, dark sky or soft shadow' : 'a bright, pale, airy sky or soft light'} at the top, with no visible edge. The logo and headline sit directly on that calm area. ${styled ? 'Take the light or dark mood from the style reference.' : `Keep the whole upper part ${tone}.`}`,
-    guide?.palette
+    outdoors(client) && !styled
+      ? NATURE
+      : guide?.palette
       ? guideLine(guide)
       : colours.length
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`

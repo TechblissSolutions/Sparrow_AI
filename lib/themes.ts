@@ -6,7 +6,7 @@ const IDEAS: { id: string; serif?: boolean; scene: string }[] = [
   { id: 'slab', scene: 'a cut-out block of ground, with soil layers on its sides and fresh green on top, carrying a richly detailed 3D model of the offering, floating slightly above a soft shadow' },
   { id: 'marker', scene: 'one oversized glossy 3D symbol that a customer links to this offering at once (for land a metal location pin, for possession a key, for protection a shield), in brand colour and polished metal, standing over a real aerial or wide view of the place' },
   { id: 'hand', serif: true, scene: 'a real open human hand holding a finely detailed miniature of the offering, photographed large and close, with anatomically correct fingers' },
-  { id: 'emblem', serif: true, scene: 'a premium 3D miniature grouping of the offering in brand colour and gold, standing on a low plinth in front of a real photograph of its own kind of place at golden hour' },
+  { id: 'emblem', serif: true, scene: 'a premium 3D miniature grouping of the offering in brand colour and gold, standing on a low plinth in front of a real photograph of its own kind of place in bright daylight' },
   { id: 'key', scene: 'a large polished metal key lying across the frame, its teeth meeting a detailed miniature of the offering, a clear picture of taking possession or getting access' },
   { id: 'device', scene: 'a modern smartphone, held or standing, with the offering rising out of its blank glowing screen into three dimensions' },
 ];
