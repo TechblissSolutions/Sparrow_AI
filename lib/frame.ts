@@ -71,7 +71,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
   const headline = headlineCase(clean(copy.headline, 60)), subline = clean(copy.subline, 70);
   // One line under the headline is enough.
-  const support = subline || copy.off_offer ? '' : clean(copy.support || client.brand?.about, 70), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
+  const support = subline || copy.off_offer ? '' : clean(copy.support || client.brand?.about, 70);
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
   const width = W * 0.9;
@@ -120,11 +120,6 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
       y += rowH + gap;
     }
   }
-  if (cta && !rows.length) {
-    const t = await fitted(cta, 'label', 24 * u, width * 0.6, 50 * u);
-    const w = t.w + Math.round(56 * u), h = t.h + Math.round(24 * u);
-    layers.push({ input: svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${primary}"/>`), left: centre(w), top: y }, { input: t.png, left: centre(t.w), top: y + Math.round(12 * u) });
-  }
 
   layers.push(...(await footerLayers(client, W, H, palette)));
   return layers;
@@ -137,7 +132,7 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
   const [pr, pg, pb] = rgb(primary), [ar, ag, ab] = rgb(accent);
-  const base = 0.299 * pr + 0.587 * pg + 0.114 * pb > 110 ? mix(primary, '#000000', 0.55) : primary;
+  const base = 0.299 * pr + 0.587 * pg + 0.114 * pb > 70 ? mix(primary, '#000000', 0.6) : primary;
   const shine = mix(accent, '#FFFFFF', 0.45), deep = mix(accent, '#000000', 0.12);
   const onAccent = 0.299 * ar + 0.587 * ag + 0.114 * ab > 120 ? mix(base, '#000000', 0.35) : '#FFFFFF';
   const gold = (id: string, x2: number, y2: number) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${deep}"/><stop offset="0.5" stop-color="${shine}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;

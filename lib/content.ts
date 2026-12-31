@@ -200,10 +200,12 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const count = kind === 'social' && !festival ? Math.min(Math.max(Math.trunc(Number(reading?.count) || 0), 0), 5) : 0;
   const mix = count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
   const looks = festival || kind === 'email' || channel === 'reel' ? [] : lookOf(chosen) ? [chosen, chosen, chosen] : mix;
-  const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${lookOf(id)!.copy}`).join('\n');
-  const listRule = count >= 2 ? `For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, the ${count} the brief asked for. Every "primary_text" contains all ${count}.` : '';
+  const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : lookOf(id)!.copy}`).join('\n');
+  const listRule = count >= 2 ? `THE BRIEF ASKS FOR ${count}. For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, and the headline says ${count}.
+Every "primary_text" is laid out like this: one bold opening line; a blank line; the ${count} numbered 1. to ${count}., each on its own line followed by one short line on why it matters; a blank line; one question that is easy to answer in a comment. Never write labels such as "Hook 1:".
+A hook is an opening line a business owner cannot scroll past (a costly mistake, a sharp claim or a surprising truth), not a task such as "Use AI to qualify leads". Never use the words "leverage", "deploy", "integrate", "analytics-driven" or "scale with".` : '';
   const current = await talkOfTheDay(reading);
-  const out = await askJson<{ items: Creative[] }>(`Create ${shape}.
+  const prompt = `Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.
 ${channelNote}
 ${ART}
@@ -214,7 +216,14 @@ ${listRule}
 ${current}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
-${brandBlocks(client, reading)}`, 0.8, true);
+${brandBlocks(client, reading)}`;
+  let out = await askJson<{ items: Creative[] }>(prompt, 0.8, true);
+  // A list of the wrong length is the most visible way to ignore the brief, so it is checked and asked for once more.
+  const short = (o: { items?: Creative[] }) => count >= 2 && (o.items ?? []).slice(0, 3).some((x, i) => (lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`));
+  if (short(out)) {
+    const again = await askJson<{ items: Creative[] }>(`${prompt}\nYOUR LAST ANSWER DID NOT GIVE ALL ${count}. Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`, 0.8, true);
+    if (!short(again)) out = again;
+  }
   return (out.items ?? []).slice(0, 3).map((x, i) => ({ ...x, language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
 }
 

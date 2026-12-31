@@ -45,7 +45,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       : 'Do not put any words or lettering in the image.',
     styled ? 'The attached STYLE REFERENCE is a past post by this brand. Match its layout, typography feel, colour mood and level of finish. Do not copy its words, logo, contact details or photograph.' : '',
     ...extra,
-    'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures or laboratory apparatus, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
+    'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures, laboratory apparatus, whiteboards or handwritten notes, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
     appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
     `Final reminder: the picture must clearly show this scene: ${appText ? noDigits(brief) : brief}`,
