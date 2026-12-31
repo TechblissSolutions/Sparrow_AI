@@ -5,7 +5,7 @@ import { artPrompt, type Copy } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { reviewDesign } from './review';
-import { aspectFor, checks, planWeek, writeBlog, writeVersions } from './content';
+import { aspectFor, checks, planWeek, shortServices, writeBlog, writeVersions } from './content';
 import { db } from './db';
 import { fillContacts } from './contacts';
 import { fail } from './http';
@@ -78,6 +78,15 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
   // The design follows the logo: a dark logo gets a light design, so the logo is used exactly as it is.
   const tone = detected;
+  if (!client.brand.services?.length && client.profile?.offerings?.length) {
+    try {
+      const services = await shortServices(client.profile.offerings);
+      if (services.length) {
+        await db()`update clients set brand = brand || ${db().json({ services })} where id = ${client.id}`;
+        client.brand = { ...client.brand, services };
+      }
+    } catch (e) { console.error('Service labels could not be made:', (e as Error).message); }
+  }
   await fillContacts(client).catch((e) => console.error('Contact details could not be read:', (e as Error).message));
   const started = Date.now();
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [

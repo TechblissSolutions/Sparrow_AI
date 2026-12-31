@@ -134,9 +134,10 @@ export function BrandDna({ data, admin, run, busy }: Props) {
         ))}
       </div>
       {admin && <GuideCard data={data} run={run} busy={busy} />}
-      {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving the footer', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'frame', about: f.about })); }}>
-        <h3>About line</h3>
+      {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving the footer and services', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'frame', services: f.services, about: f.about })); }}>
+        <h3>Services strip and about line</h3>
         <div className="muted">Shown on every design. The footer uses the website and contact details saved for this brand.</div>
+        <label>Services, up to 5, separated by commas<input name="services" defaultValue={(data.client.brand.services ?? []).join(', ')} placeholder="CRM, Funnels, Email & SMS, Automation, Booking" /></label>
         <label>What the company does, in one line<input name="about" maxLength={90} defaultValue={data.client.brand.about ?? ''} /></label>
         <button disabled={busy}>Save</button>
       </form>}

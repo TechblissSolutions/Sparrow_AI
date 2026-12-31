@@ -15,7 +15,7 @@ export function logoNote(brand: any) {
   const where = p === 'auto' ? 'Keep the top 20% of the canvas' : `Towards the ${v} ${h}, keep about 18% of the height`;
   return [
     logo ? `${where} as sky or background that continues naturally and stays empty (no text, no objects): a logo is added there later. It must not look like a separate area: no box, panel, patch or lighter rectangle.` : '',
-    'Keep the bottom 18% free of text and important detail: the brand footer is added there. Do not write any contact details yourself.',
+    'Keep the bottom 30% free of text and important detail: the brand footer is added there. Do not write any contact details yourself.',
     'Never draw any logo, emblem, badge, certification or partner mark, for this company or any other (no Google, Microsoft, Zoho or similar), even if the scene asks for one.',
   ].filter(Boolean).join('\n');
 }

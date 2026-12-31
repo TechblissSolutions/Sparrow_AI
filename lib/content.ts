@@ -181,6 +181,14 @@ export const CHANNELS: Record<string, string> = {
   facebook: 'Facebook: "primary_text" is a friendly, conversational post of at most 400 characters. At most 2 "hashtags".',
 };
 
+/** Short labels for the services strip, made once from the offerings and then kept for every design. */
+export async function shortServices(offerings: string[]) {
+  const out = await askJson<{ services: string[] }>(`Turn these offerings into at most 5 short service labels for a design footer. Each label is 1 to 3 words, at most 20 characters, a complete name that never ends mid-phrase. Use only these offerings.
+Return {"services":[]}.
+${block('offerings', offerings)}`, 0.2);
+  return (Array.isArray(out.services) ? out.services : []).map((s) => String(s).trim()).filter((s) => s && s.length <= 22).slice(0, 5);
+}
+
 export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '', chosen = '') {
   const shape = {
     ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',

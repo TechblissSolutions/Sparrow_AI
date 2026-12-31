@@ -32,7 +32,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `BRAND THEME (the same on every design of this brand): premium advertising photography of a real, recognisable scene, one clear subject, cinematic soft light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents in the light. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, centred, between 30% and 80% of the height.'} Keep the top third and the bottom sixth plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
+      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, centred, between 32% and 72% of the height.'} Keep the top third and the bottom quarter plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,
