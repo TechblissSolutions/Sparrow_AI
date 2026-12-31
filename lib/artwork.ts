@@ -18,12 +18,12 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
   const language = clean(copy.language, 20) || 'English';
   const look = copy.festival ? undefined : lookOf(copy.look);
   // A greeting's written scene tends to fill up with clocks and fireworks, so its picture is built from what the business offers.
-  const scene = copy.festival && appText && copy.subject ? `${copy.subject}, as it really looks${client.timezone === 'Asia/Kolkata' ? ' in India' : ''}, quietly welcoming the occasion with at most a few warm string lights or a flower garland` : brief;
+  const scene = copy.festival && appText && copy.subject ? `${copy.subject}, as it really looks${client.timezone === 'Asia/Kolkata' ? ' in India' : ''}, dressed elegantly for the occasion` : brief;
   return [
     'You are an award-winning art director and graphic designer with more than 15 years of experience. Create a finished, post-ready campaign design, not a plain stock photo or a rough concept.',
     `Format: ${aspect}.`,
     `SUBJECT AND SCENE (follow this exactly; it is the heart of the design): ${appText ? noDigits(scene) : scene}`,
-    `INDUSTRY BACKGROUND (required on every design, above any scene described): the background is a real, recognisable place from this business's own industry, so a viewer can tell the trade at a glance. Industry: ${industry(client)}. An occasion or topic happens in that place. Where the scene above names a landmark, monument, city skyline or other unrelated place, use an industry place instead${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. This is background only, not a sales message.`,
+    `INDUSTRY BACKGROUND (required on every design, above any scene described): the hero object and everything around it belong to this business's own industry, so a viewer can tell the trade at a glance. The backdrop behind it may be clean sky or a smooth colour. Industry: ${industry(client)}. An occasion or topic happens in that place. Where the scene above names a landmark, monument, city skyline or other unrelated place, use an industry place instead${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. This is background only, not a sales message.`,
     client.dna?.visual_style && !copy.off_offer ? `Brand visual style: ${client.dna.visual_style}` : '',
     'COMPOSITION (most important): one single seamless full-bleed image that reaches all four edges. The scene itself is the background. Never place the photo inside a rectangle, card, frame, window or rounded box, and never use flat solid colour blocks, panels or split layouts.',
     `The scene dissolves gradually into ${styled ? 'calm sky or soft background' : tone === 'dark' ? 'a deep, rich, dark sky or soft shadow' : 'a bright, pale, airy sky or soft light'} at the top, with no visible edge. The logo and headline sit directly on that calm area. ${styled ? 'Take the light or dark mood from the style reference.' : `Keep the whole upper part ${tone}.`}`,
@@ -33,14 +33,14 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`
       : '',
     copy.festival
-      ? (appText ? 'This is a festival greeting. A premium real photograph of the subject above. The business is the hero and the festive touch is barely there. No clocks, fireworks or lanterns. No 3D icons or miniature models. No sales message and no words.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
+      ? (appText ? 'This is a festival greeting: elegant and celebratory, with the business\'s own world as the hero. No sales message and no words. No clocks, fireworks or lanterns.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
       : look
       ? `${look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText
       ? `FINISH: premium campaign art, one clear subject, considered light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents. Follow the creative idea when one is given. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, centred, between 32% and 72% of the height.'} Keep the top third and the bottom quarter plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
+      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, large and centred, between 36% and 77% of the height.'} Keep the top 35% as clean, even, ${tone === 'light' ? 'pale' : 'dark'} backdrop with nothing in it, and the bottom fifth plain ground: the logo, headline and footer are added there afterwards.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,

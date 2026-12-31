@@ -1,14 +1,14 @@
 // A brand keeps its logo, colours and footer, but each design takes a different creative idea, so a feed never repeats itself.
 type Tone = 'light' | 'dark';
 export type Theme = { id: string; tone: Tone; serif?: boolean; scene: string };
-// Every idea is a real photograph. Drawings, paper models and staged props looked unrelated to the business, so they are not used.
+// Each idea is one bold hero composite, built from what the business sells: the style its clients recognise as a finished advertisement.
 const IDEAS: { id: string; serif?: boolean; scene: string }[] = [
-  { id: 'aerial', scene: 'a high drone view showing the true scale and layout of the place, clean geometry, roads and boundaries clearly visible' },
-  { id: 'frontage', serif: true, scene: 'the finished property or workplace seen straight on from eye level, calm symmetrical architecture photography, magazine cover quality' },
-  { id: 'inside', scene: 'standing inside, looking along the depth of the space towards the open daylight, strong leading lines' },
-  { id: 'atwork', scene: 'the place in real use: one or two people and the vehicles or equipment of the trade doing ordinary work, natural documentary moment' },
-  { id: 'detail', serif: true, scene: 'a close view of one real working feature of the offering, rich material texture, shallow depth of field, the wider place softly behind' },
-  { id: 'corner', serif: true, scene: 'a low three-quarter angle from one corner, the subject large and confident against a wide open sky' },
+  { id: 'slab', scene: 'a cut-out block of ground, with soil layers on its sides and fresh green on top, carrying a richly detailed 3D model of the offering, floating slightly above a soft shadow' },
+  { id: 'marker', scene: 'one oversized glossy 3D symbol that a customer links to this offering at once (for land a metal location pin, for possession a key, for protection a shield), in brand colour and polished metal, standing over a real aerial or wide view of the place' },
+  { id: 'hand', serif: true, scene: 'a real open human hand holding a finely detailed miniature of the offering, photographed large and close, with anatomically correct fingers' },
+  { id: 'emblem', serif: true, scene: 'a premium 3D miniature grouping of the offering in brand colour and gold, standing on a low plinth in front of a real photograph of its own kind of place at golden hour' },
+  { id: 'key', scene: 'a large polished metal key lying across the frame, its teeth meeting a detailed miniature of the offering, a clear picture of taking possession or getting access' },
+  { id: 'device', scene: 'a modern smartphone, held or standing, with the offering rising out of its blank glowing screen into three dimensions' },
 ];
 export const THEMES = IDEAS.map((i) => i.id);
 

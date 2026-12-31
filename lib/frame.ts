@@ -118,10 +118,10 @@ export const whole = (v: unknown, max = 110) => {
 /** Where the logo goes inside the frame. */
 export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H * 0.8) / 1080; return { width: Math.round(440 * u), height: Math.round(132 * u), top: Math.round(32 * u) }; };
 
-export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark'): Promise<OverlayOptions[]> {
+export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark', clear = false): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
-  const headline = headlineCase(clean(copy.headline, 60)), subline = whole(copy.subline);
+  const headline = headlineCase(clean(String(copy.headline ?? '').replace(/\bHappy (20\d\d)\b/i, 'Happy New Year $1'), 60)), subline = whole(copy.subline);
   // One line under the headline is enough.
   const support = subline || copy.off_offer ? '' : whole(copy.support || client.brand?.about);
   const layers: OverlayOptions[] = [];
@@ -161,7 +161,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   }
   // Drawn under the words and as deep as they reach: soft above, gone just below them, so the picture stays rich.
   const fade = Math.min(H, Math.max(Math.round(H * 0.36), y + Math.round(170 * u))), hold = Math.min(0.85, y / fade).toFixed(2);
-  layers.unshift({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.9"/><stop offset="${hold}" stop-color="${top}" stop-opacity="0.7"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
+  if (!clear) layers.unshift({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.9"/><stop offset="${hold}" stop-color="${top}" stop-opacity="0.7"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
   if (rows.length) {
     // The list is printed by code on solid cards, so every word is exact and readable on any picture.
     const floor = H - Math.round(340 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
@@ -185,8 +185,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
 }
 
 /** The footer of a brand: the same on every one of its designs, built only from saved brand details, never from the post.
- *  A flowing wave holds the contact details, and a large round corner on each side holds the brand's own logos,
- *  or icons for its services when no logos have been uploaded. */
+ *  A light strip of services with line icons and dividers, a thin accent line, then a solid contact bar. */
 export async function footerLayers(client: any, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
@@ -195,57 +194,63 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
   // Copper, gold and orange brands get a deep shade of their own colour; blues, navies and purples stay as they are.
   const bar = pr > pg && pg > pb && pr - pb > 40 ? mix(primary, '#000000', 0.78) : lum > 150 ? mix(primary, '#000000', 0.45) : primary;
-  // Icons and lines must stand out on light paper: a white or very pale accent is swapped for a deeper brand colour.
+  // Icons and lines must stand out on the light strip: a white or very pale accent is swapped for a deeper brand colour.
   const tooPale = (h: string) => { const [r, g, b] = rgb(h); return 0.299 * r + 0.587 * g + 0.114 * b > 185; };
   const mark = !tooPale(accent) ? accent : !tooPale(primary) ? primary : bar;
+  const layers: OverlayOptions[] = [];
+  // The brand's own uploaded logos fill the strip; without any, its services are shown with line icons.
+  const logos: Buffer[] = [...(client.corners?.left ?? []), ...(client.corners?.right ?? [])].slice(0, 8);
+  const services = logos.length ? [] : frameServices(client);
+  const bandH = logos.length || services.length ? Math.round(148 * u) : 0, ruleH = Math.round(6 * u), barH = Math.round(118 * u);
+  const height = bandH + ruleH + barH, top = H - height, barTop = bandH + ruleH;
 
-  const height = Math.round(290 * u), top = H - height, radius = 268 * u, rim = 7 * u;
-  // The wave keeps its shape on any width; its heights follow the size of the footer.
-  const x = (v: number) => (v * W) / 1080, y = (fromBottom: number) => height - fromBottom * u;
-  const wave = `M0 ${y(175)}C${x(200)} ${y(250)} ${x(380)} ${y(120)} ${x(540)} ${y(160)}S${x(880)} ${y(260)} ${W} ${y(180)}`;
-  const corner = (cx: number) => `<circle cx="${cx}" cy="${height}" r="${radius}" fill="${paper}" stroke="${mark}" stroke-width="${rim}"/>`;
-  const layers: OverlayOptions[] = [{
-    input: svg(W, height, `<path d="${wave}V${height}H0Z" fill="${bar}"/><path d="${wave}" fill="none" stroke="${mark}" stroke-width="${rim}"/>${corner(0)}${corner(W)}`),
+  const cell = (W * 0.96) / Math.max(1, logos.length || services.length), x0 = W * 0.02, size = Math.round(46 * u);
+  const strip = services.map((s, i) => {
+    const cx = x0 + cell * (i + 0.5);
+    const line = i ? `<rect x="${x0 + cell * i - u}" y="${30 * u}" width="${2 * u}" height="${86 * u}" fill="${dark}" fill-opacity="0.16"/>` : '';
+    return `${line}<g transform="translate(${cx - size / 2},${26 * u}) scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>`;
+  }).join('');
+  layers.push({
+    input: svg(W, height, `<defs><linearGradient id="f"><stop offset="0" stop-color="${bar}"/><stop offset="0.5" stop-color="${mix(bar, '#FFFFFF', 0.09)}"/><stop offset="1" stop-color="${bar}"/></linearGradient></defs>${bandH ? `<rect width="${W}" height="${bandH}" fill="${paper}"/>${strip}` : ''}<rect y="${bandH}" width="${W}" height="${ruleH}" fill="${mark}"/><rect y="${barTop}" width="${W}" height="${barH}" fill="url(#f)"/>`),
     left: 0, top,
-  }];
-
-  // Where the items of one corner sit: distance from that side, and from the bottom.
-  const SPOTS = [[], [[100, 110]], [[76, 176], [154, 74]], [[68, 195], [66, 82], [180, 68]], [[55, 205], [152, 165], [75, 80], [182, 58]]];
-  const logos: Buffer[][] = [client.corners?.left ?? [], client.corners?.right ?? []];
-  const own = logos.some((l) => l.length);
-  const services = own ? [] : frameServices(client);
-  const half = Math.ceil(services.length / 2);
-  for (const [i, items] of (own ? logos : [services.slice(0, half), services.slice(half)]).entries()) {
-    const list = items.slice(0, own ? 4 : 3) as (Buffer | string)[];
-    for (const [n, item] of list.entries()) {
-      const [fromSide, fromBottom] = SPOTS[list.length][n];
-      const cx = i ? W - fromSide * u : fromSide * u, cy = H - fromBottom * u;
-      if (typeof item !== 'string') {
-        const tall = list.length > 2 ? 52 : 64;
-        const logo = await sharp(item).resize({ width: Math.round((tall + 16) * u), height: Math.round(tall * u), fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
-        // Logo files often have a white background, which must not show as a box on the light corner.
-        layers.push({ input: logo.data, blend: 'multiply', left: Math.round(cx - logo.info.width / 2), top: Math.round(cy - logo.info.height / 2) });
-        continue;
-      }
-      const size = Math.round(48 * u);
-      layers.push({ input: svg(size, size, `<g transform="scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(item)}</g>`), left: Math.round(cx - size / 2), top: Math.round(cy - 46 * u) });
-      const t = await fitted(item, 'label', 22 * u, 132 * u, 60 * u, mix(dark, '#000000', 0.15));
-      layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: Math.round(cy + 8 * u) });
-    }
+  });
+  for (const [i, file] of logos.entries()) {
+    const logo = await sharp(file).resize({ width: Math.round(cell * 0.72), height: Math.round(74 * u), fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
+    // Logo files often have a white background, which must not show as a box on the light strip.
+    layers.push({ input: logo.data, blend: 'multiply', left: Math.round(x0 + cell * (i + 0.5) - logo.info.width / 2), top: top + Math.round((bandH - logo.info.height) / 2) });
+  }
+  for (const [i, s] of services.entries()) {
+    const t = await fitted(s, 'label', 23 * u, cell * 0.9, 56 * u, mix(dark, '#000000', 0.15));
+    layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(92 * u) });
   }
 
-  // Contact details between the two corners: website, phone, then email and address in smaller type.
-  const got = Object.fromEntries(contactLine(client)) as Record<string, string>;
-  const rows = ([['web', 30, 'label'], ['phone', 29, 'label'], ['email', 24, 'body'], ['place', 19, 'body']] as const).filter(([k]) => got[k]);
-  const badge = Math.round(28 * u), pad = Math.round(12 * u), gap = (rows.length > 3 ? 3 : 8) * u;
-  const set = await Promise.all(rows.map(async ([kind, size, face]) => ({ kind, t: await fitted(got[kind], face, size * u, Math.max(200 * u, W - 2 * radius - 30 * u) - badge - pad, 44 * u) })));
-  const block = set.reduce((n, r) => n + Math.max(r.t.h, badge) + gap, -gap);
-  let at = H - Math.max(14 * u, (148 * u - block) / 2) - block;
-  for (const r of set) {
-    const h = Math.max(r.t.h, badge), left = Math.round((W - badge - pad - r.t.w) / 2);
-    layers.push({ input: svg(badge, badge, `<g transform="scale(${badge / 24})" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[r.kind]}</g>`), left, top: Math.round(at + (h - badge) / 2) });
-    layers.push({ input: r.t.png, left: left + badge + pad, top: Math.round(at + (h - r.t.h) / 2) });
-    at += h + gap;
+  // Contact details: one row with icons when everything fits at full size, else phone and website above the rest.
+  const order = ['web', 'phone', 'email', 'place'];
+  const items = [...contactLine(client)].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)), mid = top + barTop + Math.round(barH / 2);
+  const big = 29 * u, badge = Math.round(34 * u), pad = Math.round(12 * u), gap = Math.round(60 * u);
+  const parts = await Promise.all(items.map(async ([kind, value]) => ({ kind, value, t: await text(value, 'label', big, W * 2) })));
+  const total = parts.reduce((n, p) => n + badge + pad + p.t.w, 0) + gap * Math.max(0, parts.length - 1);
+  // Words with tails (g, p, y) are set a little lower, so all entries share one baseline.
+  const place = (t: { png: Buffer; h: number }, value: string, left: number, y: number, at: number) =>
+    layers.push({ input: t.png, left, top: y - Math.round(t.h / 2 - (/[gjpqy@,]/.test(value) ? at * 0.1 : 0)) });
+
+  if (parts.length <= 3 && total <= W * 0.94) {
+    let x = Math.round((W - total) / 2);
+    for (const [i, p] of parts.entries()) {
+      layers.push({ input: svg(badge, badge, `<g transform="scale(${badge / 24})" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[p.kind]}</g>`), left: x, top: mid - Math.round(badge / 2) });
+      place(p.t, p.value, x + badge + pad, mid, big);
+      x += badge + pad + p.t.w + gap;
+      if (i < parts.length - 1) layers.push({ input: svg(Math.max(1, 3 * u), 38 * u, `<rect width="100%" height="100%" fill="${mark}"/>`), left: x - Math.round(gap / 2), top: mid - Math.round(19 * u) });
+    }
+    return layers;
+  }
+  const first = contactLine(client).filter(([k]) => k === 'phone' || k === 'web'), second = items.filter(([k]) => k !== 'phone' && k !== 'web');
+  const rows = [first, second].filter((r) => r.length);
+  for (const [i, row] of rows.entries()) {
+    const value = row.map(([, v]) => v).join('  |  ');
+    const at = (i ? 24 : 31) * u;
+    const t = await fitted(value, i ? 'body' : 'label', at, W * 0.92, 56 * u);
+    place(t, value, Math.round((W - t.w) / 2), rows.length === 1 ? mid : top + barTop + Math.round((i ? 84 : 42) * u), at);
   }
   return layers;
 }

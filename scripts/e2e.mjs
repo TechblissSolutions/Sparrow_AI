@@ -276,10 +276,10 @@ await diy(`clients/${d}/marks`, 'POST', { kind: 'corner', side: 'left', file: `d
 const withLogo = await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
 const shotL = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${withLogo.media_id}`)).arrayBuffer())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 let lit = 0;
-for (let y = Math.round(shotL.info.height * 0.75); y < shotL.info.height; y++) for (let x = 0; x < shotL.info.width * 0.2; x++) { const o = (y * shotL.info.width + x) * 3; if (shotL.data[o + 1] > 220 && shotL.data[o] < 40 && shotL.data[o + 2] < 40) lit++; }
+for (let y = Math.round(shotL.info.height * 0.75); y < shotL.info.height; y++) for (let x = 0; x < shotL.info.width; x++) { const o = (y * shotL.info.width + x) * 3; if (shotL.data[o + 1] > 220 && shotL.data[o] < 40 && shotL.data[o + 2] < 40) lit++; }
 assert.ok(lit > 500, `corner logo ${lit}`);
 await diy(`clients/${d}/marks`, 'POST', { kind: 'corner', side: 'left', remove: true });
-ok("a brand's own logos are printed in the footer corners");
+ok("a brand's own logos are printed in the footer strip");
 for (const kind of ['linkedin', 'reel', 'whatsapp']) assert.equal((await diy(`clients/${d}/creatives`, 'POST', { kind, brief: 'x' })).ids.length, 3);
 const asked = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('Create '));
 assert.ok(asked.some((c) => c.body.contents[0].parts[0].text.includes('LinkedIn: "primary_text"')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('Scene') || c.body.contents[0].parts[0].text.includes('scenes')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('WhatsApp')));
@@ -303,7 +303,7 @@ const appImg = sharp(Buffer.from(await (await fetch(`${APP}/api/media/${app.medi
 const { width: aw, height: ah } = await appImg.metadata();
 const band = async (y0, y1) => (await sharp(await appImg.clone().extract({ left: 0, top: Math.round(ah * y0), width: aw, height: Math.round(ah * (y1 - y0)) }).toBuffer()).stats()).channels.reduce((t, c) => Math.max(t, c.max), 0);
 assert.ok((await band(0.08, 0.35)) > 200, 'printed headline is bright text in the header');
-const foot = await appImg.clone().removeAlpha().extract({ left: Math.round(aw / 2), top: ah - 4, width: 1, height: 1 }).raw().toBuffer();
+const foot = await appImg.clone().removeAlpha().extract({ left: 2, top: ah - 4, width: 1, height: 1 }).raw().toBuffer();
 assert.ok(Math.abs(foot[0] - 0x11) < 12 && Math.abs(foot[1] - 0x22) < 12 && Math.abs(foot[2] - 0x33) < 12, `footer in the primary colour ${[...foot]}`);
 await diy(`clients/${d}/marks`, 'POST', { kind: 'frame', services: 'CRM, Funnels, Booking', about: 'Sample about line' });
 assert.deepEqual((await diy(`clients/${d}`)).client.brand.services, ['CRM', 'Funnels', 'Booking']);

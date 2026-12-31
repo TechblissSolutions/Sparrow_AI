@@ -68,6 +68,9 @@ export async function writePost(client: any, post: any, note: string) {
   return drafts.length;
 }
 
+// Greetings share one recipe: the occasion shown through the business's own world.
+const FESTIVE = 'a premium 3D festive centrepiece for this occasion, built from miniatures of this business\'s own offerings in brand colour and gold, standing in front of its own kind of place';
+
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
   copy = { ...copy, list: lookOf(copy.look)?.list };
@@ -99,8 +102,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
-    style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
-    style ? '' : 'A REAL PHOTOGRAPH ONLY: true-to-life materials and scale. No drawings, sketches, paper or toy models, gears, clocks, lanterns, fireworks, confetti, light trails or lens flare. Keep the brand colours as a gentle warmth in light and materials, with natural sky and surroundings.',
+    style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${copy.festival ? FESTIVE : theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
+    style ? '' : 'FINISH: a high-end 3D advertising composite, photorealistic, crisp, one hero idea only, soft real contact shadows and generous clean space. The upper part is one smooth uncluttered backdrop (soft sky or studio gradient in a brand-friendly colour) that flows naturally into the scene. No clocks, fireworks, lanterns, paper craft, sketches, clutter or lens flare.',
     !style && tone === 'light' ? 'TIME OF DAY: bright daylight or clear early morning with a pale open sky, even where the scene above says night, midnight, evening or dusk.' : '',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);

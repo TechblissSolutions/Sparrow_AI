@@ -184,6 +184,13 @@ export async function encode(pipeline: Sharp) {
   return out;
 }
 
+/** Whether the top of the art is already a calm backdrop the headline reads on, so no fade needs to be laid over it. */
+export async function clearTop(art: Buffer, W: number, H: number, tone: 'light' | 'dark') {
+  const top = await sharp(art).extract({ left: 0, top: 0, width: W, height: Math.round(H * 0.34) }).removeAlpha().greyscale().toBuffer();
+  const [c] = (await sharp(top).stats()).channels;
+  return c.stdev < 30 && (tone === 'light' ? c.mean > 185 : c.mean < 70);
+}
+
 /** Adds the branding to a finished design: the full brand frame, or only logo and contact strip when the AI drew the words. */
 export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean; tone?: 'light' | 'dark' }) {
   if (client.brand.corners) {
@@ -201,7 +208,7 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
     const { width: W = 0, height: H = 0 } = await sharp(img.data).metadata();
     const layers: OverlayOptions[] = [];
     if (text) {
-      try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette, text.tone))); }
+      try { layers.push(...(await frameLayers(client, text.copy, text.detailed, W, H, guide?.palette, text.tone, await clearTop(img.data, W, H, text.tone ?? 'dark')))); }
       catch (e) { console.error('The brand frame could not be drawn:', (e as Error).message); }
     } else {
       try { layers.push(...(await footerLayers(client, W, H, guide?.palette))); }
