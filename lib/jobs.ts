@@ -102,8 +102,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
-    style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${copy.festival ? FESTIVE : theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
-    style ? '' : `${direction(client)} No clocks, fireworks, lanterns, paper craft or sketches.`,
+    style || copy.list ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${copy.festival ? FESTIVE : theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
+    style || copy.list ? '' : `${direction(client)} No clocks, fireworks, lanterns, paper craft or sketches.`,
     !style && tone === 'light' ? 'TIME OF DAY: bright daylight or clear early morning with a pale open sky, even where the scene above says night, midnight, evening or dusk.' : '',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);

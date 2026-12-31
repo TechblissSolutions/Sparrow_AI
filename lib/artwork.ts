@@ -17,7 +17,7 @@ export const outdoors = (client: any) => /\b(plots?|land|warehous\w*|industrial|
 const NATURE = 'COLOURS (required): bright, true natural daylight colours, fresh and vivid: a clear blue sky that is very pale at the top with soft white clouds, rich green grass and trees, clean white and grey buildings. The brand colour appears only as a small accent on an object. No sepia, brown, orange or copper colour cast, no sunset and no night.';
 
 /** How the hero artwork is styled for each kind of business. */
-function craft(client: any) {
+export function craft(client: any) {
   const what = industry(client);
   if (/\b(software|cloud|saas|cyber\w*|workspace|automation|AI|CRM|telephony|managed IT)\b/i.test(what)) return { tech: true, style: 'Connected 3D environments: glass interface panels without any writing, glowing ribbons linking real devices and objects, intelligent automation shown as motion and light.' };
   if (/\b(laptops?|computers?|hardware|desktops?|printers?)\b/i.test(what)) return { tech: false, style: 'Premium product photography: realistic devices, carefully arranged equipment, studio lighting and tactile materials.' };
@@ -54,7 +54,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     copy.festival
       ? (appText ? 'This is a festival greeting: elegant and celebratory, with the business\'s own world as the hero. No sales message and no words. No clocks, fireworks or lanterns.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
       : look
-      ? `${look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
+      ? `${look.list && craft(client).tech ? 'LOOK: an infographic backdrop: a smooth, rich brand-colour studio gradient with a few small, detailed 3D objects related to the subject along the edges and the bottom only, and a calm empty centre, because cards with text are added there.' : look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText
       ? `FINISH: premium campaign art, one clear subject, considered light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents. Follow the creative idea when one is given. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',

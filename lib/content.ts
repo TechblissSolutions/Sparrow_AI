@@ -1,4 +1,5 @@
 import { lookOf } from './looks';
+import { craft } from './artwork';
 import { askJson, trendSearch } from './ai';
 import { plainPost } from './plain';
 import { withContact } from './frame';
@@ -212,7 +213,9 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   // Three options in three different styles, or all in the style that was picked.
   // "5 hooks" style briefs put the whole list on the first design.
   const count = kind === 'social' && !festival ? Math.min(Math.max(Math.trunc(Number(reading?.count) || 0), 0), 5) : 0;
-  const mix = count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
+  // A technology brand's LinkedIn audience saves and shares infographics, so all three options are one.
+  const infographic = kind === 'social' && channel === 'linkedin' && craft(client).tech;
+  const mix = infographic ? ['steps', 'checklist', count >= 2 ? 'steps' : 'versus'] : count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
   const looks = festival || kind === 'email' || channel === 'reel' ? [] : lookOf(chosen) ? [chosen, chosen, chosen] : mix;
   const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : lookOf(id)!.copy}`).join('\n');
   const listRule = count >= 2 ? `THE BRIEF ASKS FOR ${count}. For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, and the headline says ${count}.
@@ -225,7 +228,7 @@ ${channelNote}
 ${ART}
 ${occasion}
 Write like a sharp person talking to a business owner: short everyday words, no jargon such as "pipeline", "lifecycle", "behavioral" or "contextualized". A style asked for in the brief comes first. Make the first line one a reader stops for: specific, concrete and a little bold, never a generic opener. The headline is at most 8 words.
-${styles}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business, and never repeat the brief\'s own wording or name the platform or format.' : ''}
+${styles}${infographic && !festival ? '\nThese are infographics. For the step and checklist items, write each entry of "points" as "Short title: what to do, in at most 8 words". This replaces the word limits for those points.' : ''}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business, and never repeat the brief\'s own wording or name the platform or format.' : ''}
 ${listRule}
 ${HONEST}
 ${current}

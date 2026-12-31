@@ -152,7 +152,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     }
   }
   const list = copy.festival ? undefined : copy.list;
-  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 5) : [];
+  const rows = list ? (copy.points ?? []).map((p) => clean(p, 90)).filter(Boolean).slice(0, list === 'versus' ? 2 : 5) : [];
   for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [rows.length ? '' : support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);
@@ -163,20 +163,28 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const fade = Math.min(H, Math.max(Math.round(H * 0.36), y + Math.round(170 * u))), hold = Math.min(0.85, y / fade).toFixed(2);
   if (!clear) layers.unshift({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.9"/><stop offset="${hold}" stop-color="${top}" stop-opacity="0.7"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
   if (rows.length) {
-    // The list is printed by code on solid cards, so every word is exact and readable on any picture.
-    const floor = H - Math.round(340 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
-    const rowH = Math.min(Math.round((list === 'versus' ? 190 : 104) * u), Math.floor((floor - y - gap * (rows.length - 1)) / rows.length));
+    // The infographic is printed by code on solid cards, so every word is exact and readable on any picture.
+    const floor = H - Math.round(230 * u), gap = Math.round(22 * u), cardW = Math.round(W * 0.86), left = centre(cardW);
+    y += Math.round(26 * u);
+    const rowH = Math.min(Math.round((list === 'versus' ? 200 : 150) * u), Math.floor((floor - y - gap * (rows.length - 1)) / rows.length));
+    const badge = Math.round(Math.min(rowH * 0.6, 72 * u)), pad = Math.round(30 * u), first = y;
     for (const [i, row] of rows.entries()) {
-      const wrong = list === 'versus' && i === 0, badge = Math.round(Math.min(rowH * 0.62, 62 * u)), pad = Math.round(24 * u);
-      const mark = list === 'number' ? '' : wrong
-        ? '<path d="M7 7l10 10M17 7L7 17"/>'
-        : '<path d="M5 12.5l4.5 4.5L19 7"/>';
-      layers.push({ input: svg(cardW, rowH, `<rect width="${cardW}" height="${rowH}" rx="${22 * u}" fill="#FFFFFF" fill-opacity="0.96"/><rect x="${pad}" y="${(rowH - badge) / 2}" width="${badge}" height="${badge}" rx="${badge / 2}" fill="${wrong ? '#C0334D' : primary}"/>${mark ? `<g transform="translate(${pad + badge * 0.2},${(rowH - badge) / 2 + badge * 0.2}) scale(${(badge * 0.6) / 24})" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${mark}</g>` : ''}`), left, top: y });
-      if (list === 'number') { const n = await fitted(String(i + 1), 'title', 30 * u, badge, badge); layers.push({ input: n.png, left: left + pad + Math.round((badge - n.w) / 2), top: y + Math.round((rowH - n.h) / 2) }); }
-      const room = cardW - badge - pad * 3;
-      const t = await fitted(row, 'strong', 32 * u, room, rowH - Math.round(20 * u), '#161222');
-      layers.push({ input: t.png, left: left + badge + pad * 2, top: y + Math.round((rowH - t.h) / 2) });
-      y += rowH + gap;
+      const top = first + i * (rowH + gap), wrong = list === 'versus' && i === 0;
+      const colour = wrong ? '#C0334D' : primary;
+      const mark = list === 'number' ? '' : wrong ? '<path d="M7 7l10 10M17 7L7 17"/>' : '<path d="M5 12.5l4.5 4.5L19 7"/>';
+      // Steps are joined by a short line, so they read as one path.
+      if (list === 'number' && i) layers.push({ input: svg(Math.max(2, 6 * u), gap, `<rect width="100%" height="100%" fill="${accent}"/>`), left: left + pad + Math.round(badge / 2 - 3 * u), top: top - gap });
+      layers.push({ input: svg(cardW, rowH, `<defs><clipPath id="c"><rect width="${cardW}" height="${rowH}" rx="${24 * u}"/></clipPath></defs><g clip-path="url(#c)"><rect width="${cardW}" height="${rowH}" fill="#FFFFFF" fill-opacity="0.97"/><rect width="${10 * u}" height="${rowH}" fill="${wrong ? colour : accent}"/></g><circle cx="${pad + badge / 2}" cy="${rowH / 2}" r="${badge / 2}" fill="${colour}"/>${mark ? `<g transform="translate(${pad + badge * 0.2},${(rowH - badge) / 2 + badge * 0.2}) scale(${(badge * 0.6) / 24})" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${mark}</g>` : ''}`), left, top });
+      if (list === 'number') { const n = await fitted(String(i + 1), 'title', 34 * u, badge, badge, '#FFFFFF'); layers.push({ input: n.png, left: left + pad + Math.round((badge - n.w) / 2), top: top + Math.round((rowH - n.h) / 2) }); }
+      const cut = row.indexOf(':');
+      const title = list === 'versus' ? (wrong ? 'Myth' : 'Fact') : cut > 0 ? row.slice(0, cut).trim() : row;
+      const detail = list === 'versus' ? row.replace(/^(myth|fact)\s*:\s*/i, '') : cut > 0 ? row.slice(cut + 1).trim() : '';
+      const x = left + pad * 2 + badge, room = cardW - badge - pad * 3;
+      const t = await fitted(title, 'strong', 33 * u, room, detail ? rowH * 0.4 : rowH - 20 * u, list === 'versus' ? colour : '#161222');
+      const d = detail ? await fitted(detail, 'body', 26 * u, room, rowH * 0.48, '#3C4256') : null;
+      const block = t.h + (d ? d.h + Math.round(10 * u) : 0), from = top + Math.round((rowH - block) / 2);
+      layers.push({ input: t.png, left: x, top: from });
+      if (d) layers.push({ input: d.png, left: x, top: from + t.h + Math.round(10 * u) });
     }
   }
 
