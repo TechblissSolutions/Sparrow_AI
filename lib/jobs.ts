@@ -1,7 +1,7 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
 import { lookOf } from './looks';
-import { artPrompt, type Copy, industry, outdoors, direction } from './artwork';
+import { artPrompt, type Copy, industry, outdoors, direction, tradeOf } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { drawPoster } from './poster';
@@ -99,7 +99,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
   // The logo is used exactly as it is, so a dark logo needs a light design unless a white version has been uploaded.
   const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['dark', 'light'] : ['light'];
-  const theme = nextTheme(client.brand.last_theme, tones, copy.variant);
+  const theme = nextTheme(client.brand.last_theme, tones, copy.variant, tradeOf(client));
   const tone = theme.tone;
   // Each design shows the next thing the business offers, so the picture is always about its own trade.
   const offerings: string[] = client.profile?.offerings ?? [];

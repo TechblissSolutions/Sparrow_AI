@@ -31,16 +31,19 @@ export function craft(client: any) {
 /** The standing creative direction for every design of every brand. */
 export const direction = (client: any) => `CREATIVE DIRECTION: you lead a premium advertising agency. The hero artwork is the advertisement: it must stop someone scrolling and stay impressive with all text removed. Build one original visual metaphor that joins what this business sells with the subject of the post. Compose in three layers: a FOREGROUND of relevant detail that frames the subject, a large, richly detailed HERO in the middle that dominates the canvas, and a BACKGROUND with atmosphere and depth. Every element must serve the idea. ${craft(client).style} Realistic materials and reflections, natural soft shadows, selective depth of field, a few subtle particles or bokeh, premium colour grading. Avoid empty, minimal or template layouts, flat vector art, clipart, cheap gradients, random decorations and clutter.`;
 
+export const tradeOf = (client: any) => (outdoors(client) ? 'land' as const : craft(client).tech ? 'tech' as const : 'other' as const);
+
 /** A greeting is the brand's own hero composite with a light touch of the occasion. Each option takes a different idea. */
 export function greetingScene(client: any, occasion: string, n = 0) {
-  const offering = outdoors(client)
-    ? 'a small industrial park with modern warehouses, a wide internal road, a gate and green trees'
-    : "this business's own products or workplace";
+  const trade = tradeOf(client);
+  const offering = trade === 'land' ? 'The offering shown is a small industrial park with modern warehouses, a wide internal road, a gate and green trees'
+    : trade === 'tech' ? 'The setting is the everyday workplace of the businesses it serves. No land plots, buildings as products, keys or location pins'
+    : "The offering shown is this business's own products or workplace";
   const touch = /new year/i.test(occasion) ? 'Golden first-morning sunlight breaks from behind it, with a few fine golden light specks in the air.'
     : /christmas/i.test(occasion) ? 'One small decorated Christmas tree with a star stands within the composition.'
     : /diwali|deepavali/i.test(occasion) ? 'A few small real clay diyas with marigold petals glow around its base.'
     : `One small, true-to-life symbol of ${occasion || 'the occasion'} sits within the composition.`;
-  return `${greetingIdea(n)}. The offering shown is ${offering}${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. ${touch} One bold, clean hero composite with real depth, like a premium advertisement.`;
+  return `${greetingIdea(n, trade)}. ${offering}${client.timezone === 'Asia/Kolkata' ? ', in India' : ''}. ${touch} One bold, clean hero composite with real depth, like a premium advertisement.`;
 }
 
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
@@ -66,7 +69,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`
       : '',
     copy.festival
-      ? (appText ? 'This is a festival greeting: elegant and premium, with the hero composite as the single focus. Never build shapes out of produce, materials or flowers, and no rangoli, clocks, fireworks or lanterns. No sales message and no words.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
+      ? (appText ? 'This is a festival greeting: elegant and premium, with the hero composite as the single focus. Never build shapes out of produce, materials or flowers, and no rangoli, clocks, fireworks or lanterns. No sales message, no words and no company logos or brand marks.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
       : look
       ? `${look.list && craft(client).tech ? 'LOOK: an infographic backdrop: a smooth, rich brand-colour studio gradient with a few small, detailed 3D objects related to the subject along the edges and the bottom only, and a calm empty centre, because cards with text are added there.' : look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText

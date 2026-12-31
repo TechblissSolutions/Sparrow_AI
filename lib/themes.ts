@@ -11,14 +11,29 @@ const IDEAS: { id: string; serif?: boolean; scene: string }[] = [
   { id: 'device', scene: 'a modern smartphone, held or standing, with the offering rising out of its blank glowing screen into three dimensions' },
 ];
 export const THEMES = IDEAS.map((i) => i.id);
+// Technology and service businesses sell no land or buildings, so their ideas come from how their customers work.
+const TECH: typeof IDEAS = [
+  { id: 'team', serif: true, scene: 'a small team at work together in a bright modern office, warm and natural, seen from slightly behind, their laptops and screens showing abstract glowing shapes' },
+  { id: 'desk', scene: 'one open laptop on a clean desk by a large window, with streams of light rising from its screen and linking a phone, a headset and simple cloud and shield shapes into one connected system' },
+  { id: 'link', serif: true, scene: 'two business people shaking hands, photographed close, with fine lines of light spreading from the handshake into a connected network' },
+  { id: 'flow', scene: 'a ribbon of light running through a chain of floating glass panels without any writing, turning a scattered pile of tasks on one side into a neat ordered row on the other' },
+  { id: 'shield', scene: 'a polished glass shield standing in front of laptops and server lights, calm and solid, a clear picture of work that is protected' },
+];
+export type Trade = 'land' | 'tech' | 'other';
+/** The ideas that make sense for a trade: a block of ground or a key would be odd for a business without property. */
+const ideasFor = (trade: Trade) => (trade === 'tech' ? TECH : trade === 'other' ? IDEAS.filter((i) => i.id !== 'slab' && i.id !== 'key') : IDEAS);
 /** Greetings use the same hero composites, one per option. The phone is left out: it reads as a sales post. */
-export const greetingIdea = (n: number) => IDEAS.filter((i) => i.id !== 'device')[n % (IDEAS.length - 1)].scene;
+export function greetingIdea(n: number, trade: Trade = 'land') {
+  const ideas = ideasFor(trade).filter((i) => i.id !== 'device');
+  return ideas[n % ideas.length].scene;
+}
 
 /** The next idea after the last one used. Light and dark take turns when the brand's logo can be read on both. */
-export function nextTheme(last: unknown, tones: Tone[], variant?: number): Theme {
+export function nextTheme(last: unknown, tones: Tone[], variant?: number, trade: Trade = 'land'): Theme {
   const [id = '', was] = String(last ?? '').split(':');
   // Designs made side by side all see the same last idea, so each one's own number decides when it is known.
-  const idea = IDEAS[(variant ?? THEMES.indexOf(id) + 1) % IDEAS.length];
+  const ideas = ideasFor(trade);
+  const idea = ideas[(variant ?? ideas.findIndex((i) => i.id === id) + 1) % ideas.length];
   const tone = tones.length > 1 ? (was === 'light' ? 'dark' : 'light') : tones[0];
   return { id: idea.id, serif: idea.serif, tone, scene: idea.scene };
 }
