@@ -1,6 +1,7 @@
 'use client';
 import { ask, askText } from './dialog';
 import Reel from './Reel';
+import { view } from './viewer';
 import Icon from './Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, jobSignal } from './api';
@@ -275,7 +276,7 @@ function Version({ v, post, admin, run, busy, locked }: { v: any; post: any; adm
   return (
     <article className={`version${chosen ? ' chosen' : ''}`}>
       <div className="row between"><h3>{v.label}</h3>{chosen && <span className="tag approved">Selected</span>}</div>
-      {v.media_id && <img src={`/api/media/${v.media_id}`} alt={c.image_prompt} />}
+      {v.media_id && <button type="button" className="zoomable" title="View full size" onClick={() => view(`/api/media/${v.media_id}`, c.title ?? 'Design', `design-${v.id}.png`)}><img src={`/api/media/${v.media_id}`} alt={c.image_prompt} /></button>}
       {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} />}
       {edit ? (
         <form onSubmit={(e) => { e.preventDefault(); const f = field(e.currentTarget); run('Saving', async () => { await api(`versions/${v.id}`, 'PATCH', f); setEdit(false); }); }}>

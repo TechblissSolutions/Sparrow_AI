@@ -11,6 +11,7 @@ import Icon from './Icon';
 import CountUp from './CountUp';
 import Occasions from './Occasions';
 import Reel from './Reel';
+import { view } from './viewer';
 import { Fun, Skeletons } from './Waiting';
 
 type Run = (label: string, job: () => Promise<unknown>) => Promise<void>;
@@ -312,7 +313,7 @@ function CreativeCard({ c, data, allowed, run, busy, redo, working }: { c: any; 
     <Tilt className="version" max={4}>
       <div className="row between"><h3>{x.label}</h3><span className="tag">{x.channel ?? c.kind}</span></div>
       {working && <div className="shimmer img" />}
-      {c.media_id && <img src={`/api/media/${c.media_id}`} alt={x.image_prompt} />}
+      {c.media_id && <button type="button" className="zoomable" title="View full size" onClick={() => view(`/api/media/${c.media_id}`, x.headline ?? 'Design', `design-${c.id}.png`)}><img src={`/api/media/${c.media_id}`} alt={x.image_prompt} /></button>}
       {(x.issues ?? []).map((i: string) => <div className="flag" key={i}>Image: {i}</div>)}
       {c.kind === 'email' && <><div className="muted">Subject: {x.subject}</div><div className="muted">{x.preheader}</div></>}
       <strong>{x.headline}</strong>

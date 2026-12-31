@@ -334,3 +334,15 @@ button.glow:not(:disabled):hover { border-color:#fff; box-shadow:0 0 0 4px rgba(
 .look-question .mini::before { content:'?'; color:#FBB614; font:800 64px/1 var(--head); }
 
 .top a.btn { background:transparent; color:#F8FAFC; border-color:rgba(214,65,122,.45); text-decoration:none; }
+
+/* Full-size design viewer */
+button.zoomable, button.zoomable:not(:disabled):hover, button.zoomable:not(:disabled):active { display:block; width:100%; padding:0; border:0; background:none; box-shadow:none; transform:none; cursor:zoom-in; }
+button.zoomable img { display:block; width:100%; }
+dialog.viewer { width:100vw; height:100dvh; max-width:100vw; max-height:100dvh; margin:0; padding:0; border:0; background:#14101A; color:#fff; flex-direction:column; }
+dialog.viewer[open] { display:flex; }
+.viewer-bar { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; padding:10px; }
+.viewer-bar input[type=range] { width:min(220px, 40vw); margin:0; padding:0; }
+.viewer-size { min-width:4ch; font-variant-numeric:tabular-nums; }
+.viewer-stage { flex:1; min-height:0; overflow:auto; display:flex; padding:12px; }
+.viewer-stage img { margin:auto; flex:none; height:auto; max-width:none; border-radius:4px; cursor:zoom-in; }
+.viewer-stage img.zoomed { cursor:zoom-out; }
