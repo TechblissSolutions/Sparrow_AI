@@ -320,6 +320,16 @@ for (const channel of ['linkedin', 'facebook']) {
   const [one] = (await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', brief: r.ideas[3].brief, look: 'checklist' })).ids;
   await diy(`creatives/${one}/image`, 'POST', { aspect: '4:5' });
   ok('trending ideas are cached and one becomes a finished checklist design'); }
+{ await diy(`clients/${d}/marks`, 'POST', { kind: 'author', name: 'Asha Rao', title: 'Managing Director' });
+  assert.equal((await diy(`clients/${d}`)).client.brand.author.name, 'Asha Rao');
+  const [one] = (await diy(`clients/${d}/creatives`, 'POST', { kind: 'linkedin', brief: 'AI business growth', look: 'hottake' })).ids;
+  const drawn = () => calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('You are an award-winning')).length;
+  const before = drawn();
+  const made = await diy(`creatives/${one}/image`, 'POST', { aspect: '4:5' });
+  assert.equal(drawn(), before, 'a text-led post generates no picture');
+  const m = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${made.media_id}`)).arrayBuffer())).metadata();
+  assert.deepEqual([m.width, m.height], [1638, 2048]);
+  ok('a signed text-led LinkedIn post is drawn without the image model'); }
 await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', brief: 'new year 2027' });
 assert.ok(writerPrompt('Create ').includes('This is a greeting') && writerPrompt('Create ').includes('festival or occasion greeting'), 'an occasion brief is written as a greeting');
 assert.ok(writerPrompt('Write 3 clearly').includes('what the brief asks for'), 'planned posts analyse their topic');

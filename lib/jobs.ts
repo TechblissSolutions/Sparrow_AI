@@ -4,6 +4,7 @@ import { lookOf } from './looks';
 import { artPrompt, type Copy, industry, outdoors, direction } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
+import { drawPoster } from './poster';
 import { reviewDesign } from './review';
 import { aspectFor, checks, planWeek, shortServices, writeBlog, writeVersions } from './content';
 import { db } from './db';
@@ -71,8 +72,27 @@ export async function writePost(client: any, post: any, note: string) {
 // Greetings share one recipe: the occasion shown through the business's own world.
 const FESTIVE = 'a large, richly detailed festive centrepiece that only this business could use: the occasion\'s own symbol (for New Year a celebration of fresh beginnings without any digits, for Christmas a tree, for Diwali a diya and rangoli) constructed from its products, buildings or materials, in its own kind of place, with a festive foreground';
 
+/** The person the text-led posts are signed by. Without one saved, the company signs with its logo. */
+async function signer(client: any) {
+  const media = async (id?: string) => (id ? ((await db()`select data from media where id = ${id} and client_id = ${client.id}`)[0]?.data as Buffer | undefined) : undefined);
+  const person = client.brand.author ?? {};
+  const company = String(client.profile?.company_name || client.name);
+  return {
+    name: String(person.name || company),
+    title: String(person.name ? person.title || company : ''),
+    photo: await media(person.name ? person.photo : undefined),
+    logo: person.name ? undefined : await media(client.brand.favicon || client.brand.logo),
+    site: String(client.website ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
+  };
+}
+
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
+  if (lookOf(copy.look)?.text) {
+    const data = await drawPoster(copy.look!, copy, await signer(client), guide.palette?.primary ?? '', aspect);
+    const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, 'image/jpeg', ${data}) returning id`;
+    return m.id as string;
+  }
   copy = { ...copy, list: lookOf(copy.look)?.list };
   const colours = guide.palette ? [guide.palette.primary, guide.palette.secondary, guide.palette.accent] : await brandColours(client);
   const [ref] = client.brand.style_ref ? await db()`select mime, data from media where id = ${client.brand.style_ref} and client_id = ${client.id}` : [];

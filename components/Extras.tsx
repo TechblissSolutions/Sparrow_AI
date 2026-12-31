@@ -146,6 +146,17 @@ export function BrandDna({ data, admin, run, busy }: Props) {
         {data.client.brand.logo_light && <button disabled={busy} onClick={() => run('Removing the white logo', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'logo_light', remove: true }))}>Remove white logo</button>}
       </div>}
       {admin && <GuideCard data={data} run={run} busy={busy} />}
+      {admin && <form key={JSON.stringify(data.client.brand.author ?? {})} style={{ marginTop: 14 }} onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget, f = fields(form), photo = (form.elements.namedItem('photo') as HTMLInputElement).files?.[0]; if (photo && photo.size >= 3_000_000) return notify('That photo is over 3 MB. Please choose a smaller one.', 'Photo too large'); const file = photo ? await dataUrl(photo) : ''; run('Saving the person', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'author', name: f.name, title: f.title, file })); }}>
+        <h3>Who signs LinkedIn posts</h3>
+        <div className="muted">Shown on the Hard truth, Sketch infographic and Hot take styles. Leave the name empty to sign as the company.</div>
+        {data.client.brand.author?.photo && <div className="markbox"><img src={`/api/media/${data.client.brand.author.photo}`} alt="Photo of the person" /></div>}
+        <div className="grid">
+          <label>Name<input name="name" maxLength={40} defaultValue={data.client.brand.author?.name ?? ''} /></label>
+          <label>Title<input name="title" maxLength={60} defaultValue={data.client.brand.author?.title ?? ''} placeholder="Managing Director" /></label>
+          <label>Photo (under 3 MB)<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        </div>
+        <button disabled={busy}>Save</button>
+      </form>}
       {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving the footer and services', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'frame', services: f.services, about: f.about })); }}>
         <h3>Services and about line</h3>
         <div className="muted">Shown on every design. The footer uses the website and contact details saved for this brand.</div>

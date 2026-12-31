@@ -493,6 +493,23 @@ const routes: [string, RegExp, Handler][] = [
       await db()`update clients set brand = brand || ${db().json({ contact, contact_checked: true })} where id = ${id}`;
       return { ok: true };
     }
+    // The person who signs the text-led LinkedIn posts.
+    if (body.kind === 'author') {
+      const author: Record<string, string> = { name: str(body.name, 40), title: str(body.title, 60) };
+      let photo: string | undefined = c.brand.author?.photo;
+      if (body.remove_photo) photo = undefined;
+      if (body.file) {
+        const f = String(body.file).match(/^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!f || f[1].length > 4_000_000) fail(400, 'Use a PNG, JPG or WebP photo under 3 MB');
+        const jpg = await sharp(Buffer.from(f![1], 'base64'), { limitInputPixels: 25_000_000 }).rotate().resize(600, 600, { fit: 'cover', position: 'attention' }).jpeg({ quality: 90 }).toBuffer()
+          .catch(() => fail(400, 'That image could not be read'));
+        const [m] = await db()`insert into media (client_id, mime, data) values (${id}, 'image/jpeg', ${jpg}) returning id`;
+        photo = m.id;
+      }
+      if (photo) author.photo = photo;
+      await db()`update clients set brand = brand || ${db().json({ author })} where id = ${id}`;
+      return { ok: true };
+    }
     if (body.kind === 'frame') {
       const services = String(body.services ?? '').split(',').map((s) => s.trim().slice(0, 26)).filter(Boolean).slice(0, 5);
       await db()`update clients set brand = brand || ${db().json({ services, about: str(body.about, 90) })} where id = ${id}`;
