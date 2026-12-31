@@ -1,6 +1,7 @@
 import { lookOf } from './looks';
 import { askJson, trendSearch } from './ai';
 import { plainPost } from './plain';
+import { invented } from './claims';
 import { readBrief, type Reading } from './brief';
 import { STUDIO_LANGUAGES } from './models';
 
@@ -112,6 +113,8 @@ export type Draft = { off_offer?: boolean; label: string; title?: string; body: 
 
 const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: one real, photographable scene a customer would recognise at a glance (a person, place or object from their working day; never brains, robots, holograms, glowing networks, floating icons or abstract sculptures), hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
 
+const HONEST = 'Never invent numbers, percentages, money amounts, time spans, results or "we did" and "I did" stories. Use one only if the brief or business profile states it. Make the point about the reader\'s own day instead.';
+
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
   const { reading, rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
   const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).
@@ -126,6 +129,7 @@ Angle: ${post.angle}
 Keywords: ${post.keywords.join(', ')}
 ${ART}
 Never name a real creator or quote one.
+${HONEST}
 ${brandBlocks(client, reading)}
 ${block('writing voice', account?.voice ?? {})}
 ${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
@@ -212,7 +216,7 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : lookOf(id)!.copy}`).join('\n');
   const listRule = count >= 2 ? `THE BRIEF ASKS FOR ${count}. For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, and the headline says ${count}.
 Every "primary_text" is laid out like this: one bold opening line; a blank line; the ${count} numbered 1. to ${count}., each on its own line followed by one short line on why it matters; a blank line; one question that is easy to answer in a comment. Never write labels such as "Hook 1:".
-A hook is an opening line a business owner cannot scroll past (a costly mistake, a sharp claim or a surprising truth), not a task such as "Use AI to qualify leads". Never use the words "leverage", "deploy", "integrate", "analytics-driven" or "scale with".` : '';
+A hook is an opening line a business owner cannot scroll past (a costly habit, a sharp opinion or an uncomfortable question about the reader\'s own day), not a task such as "Use AI to qualify leads". Never use the words "leverage", "deploy", "integrate", "analytics-driven" or "scale with".` : '';
   const current = await talkOfTheDay(reading);
   const prompt = `Create ${shape}.
 Return {"items":[...]}. "cta" is at most 4 words.
@@ -220,18 +224,24 @@ ${channelNote}
 ${ART}
 ${occasion}
 Write like a sharp person talking to a business owner: short everyday words, no jargon such as "pipeline", "lifecycle", "behavioral" or "contextualized". A style asked for in the brief comes first. Make the first line one a reader stops for: specific, concrete and a little bold, never a generic opener. The headline is at most 8 words.
-${styles}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business.' : ''}
+${styles}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business, and never repeat the brief\'s own wording or name the platform or format.' : ''}
 ${listRule}
+${HONEST}
 ${current}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
 ${brandBlocks(client, reading)}`;
   let out = await askJson<{ items: Creative[] }>(prompt, 0.8, true, 'gemini');
-  // A list of the wrong length is the most visible way to ignore the brief, so it is checked and asked for once more.
-  const short = (o: { items?: Creative[] }) => count >= 2 && (o.items ?? []).slice(0, 3).some((x, i) => (lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`));
-  if (short(out)) {
-    const again = await askJson<{ items: Creative[] }>(`${prompt}\nYOUR LAST ANSWER DID NOT GIVE ALL ${count}. Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`, 0.8, true, 'gemini');
-    if (!short(again)) out = again;
+  // A list of the wrong length or a made-up figure is checked and asked for once more.
+  const source = `${brief}\n${brandBlocks(client, reading)}`;
+  const problems = (o: { items?: Creative[] }) => (o.items ?? []).slice(0, 3).flatMap((x, i) => [
+    ...(count >= 2 && ((lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`)) ? [`Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`] : []),
+    ...invented([x.headline, x.subline, x.support, x.primary_text, ...(x.points ?? [])].join('\n'), source).map((m) => `Remove the unsupported claim "${m}".`),
+  ]);
+  const wrong = problems(out);
+  if (wrong.length) {
+    const again = await askJson<{ items: Creative[] }>(`${prompt}\nFIX THESE PROBLEMS FROM YOUR LAST ANSWER: ${[...new Set(wrong)].slice(0, 8).join(' ')}`, 0.8, true, 'gemini');
+    if (problems(again).length < wrong.length) out = again;
   }
   return (out.items ?? []).slice(0, 3).map((raw) => plainPost(raw)).map((x, i) => ({ ...x, language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
 }
