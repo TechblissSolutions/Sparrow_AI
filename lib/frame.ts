@@ -9,6 +9,7 @@ const font = (file: string) => join(process.cwd(), 'assets', 'fonts', file);
 // Normal-width faces: very wide display fonts looked stretched on the finished designs.
 const FACES = {
   title: { family: 'Poppins Bold', file: font('Poppins_700Bold.ttf') },
+  serif: { family: 'Lora Bold', file: font('Lora_700Bold.ttf') },
   strong: { family: 'Poppins SemiBold', file: font('Poppins_600SemiBold.ttf') },
   body: { family: 'DM Sans Medium', file: font('dm-sans-latin-500-normal.ttf') },
   label: { family: 'DM Sans Bold', file: font('dm-sans-latin-700-normal.ttf') },
@@ -28,7 +29,7 @@ const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="htt
 
 async function text(value: string, face: keyof typeof FACES, size: number, width: number, colour = '#FFFFFF') {
   const f = FACES[/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014]*$/.test(value) ? face : 'other'];
-  const png = await sharp({ text: { text: `<span foreground="${colour}"${face === 'title' ? ' line_height="0.88"' : ''}>${esc(value)}</span>`, font: `${f.family} ${Math.round(size)}`, fontfile: f.file, width: Math.round(width), align: 'centre', rgba: true } }).png().toBuffer();
+  const png = await sharp({ text: { text: `<span foreground="${colour}"${face === 'title' || face === 'serif' ? ' line_height="0.88"' : ''}>${esc(value)}</span>`, font: `${f.family} ${Math.round(size)}`, fontfile: f.file, width: Math.round(width), align: 'centre', rgba: true } }).png().toBuffer();
   const m = await sharp(png).metadata();
   return { png, w: m.width ?? 1, h: m.height ?? 1 };
 }
@@ -138,12 +139,19 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   let y = box.top + box.height + Math.round(44 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
-    const mask = await fitted(headline, 'title', 76 * u, width, (headline.length <= 22 ? 125 : 215) * u);
+    // Warm brands (copper, gold, maroon) get a serif headline, which reads as established rather than app-like.
+    const [pr, pg, pb] = rgb(primary), serif = pr > pg && pr - pb > 40;
+    const mask = await fitted(headline, serif ? 'serif' : 'title', (serif ? 92 : 76) * u, width, (headline.length <= 22 ? 125 : 215) * u);
     // On a dark header: a gold gradient from the accent. On a light one: the brand's own dark colour.
-    const stops = light ? [ink, ink, ink] : [accent, '#FFD978', accent];
+    const stops = light ? [ink, ink, ink] : serif ? [mix(primary, '#FFFFFF', 0.25), mix(accent, '#FFFFFF', 0.45), mix(primary, '#FFFFFF', 0.25)] : [accent, '#FFD978', accent];
     const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${stops[0]}"/><stop offset="0.5" stop-color="${stops[1]}"/><stop offset="1" stop-color="${stops[2]}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
     layers.push({ input: await sharp(fill).composite([{ input: mask.png, blend: 'dest-in' }]).png().toBuffer(), left: centre(mask.w), top: y });
-    y += mask.h + Math.round(34 * u);
+    y += mask.h + Math.round(30 * u);
+    if (serif) {
+      const w = Math.round(260 * u), h = Math.round(14 * u), line = light ? ink : mix(accent, '#FFFFFF', 0.2);
+      layers.push({ input: svg(w, h, `<g fill="${line}"><rect y="${h / 2 - u}" width="${w / 2 - h}" height="${2 * u}"/><rect x="${w / 2 + h}" y="${h / 2 - u}" width="${w / 2 - h}" height="${2 * u}"/><path d="M${w / 2} 0l${h / 2} ${h / 2}-${h / 2} ${h / 2}-${h / 2}-${h / 2}z"/></g>`), left: centre(w), top: y });
+      y += h + Math.round(26 * u);
+    }
   }
   const list = copy.festival ? undefined : copy.list;
   const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 5) : [];
