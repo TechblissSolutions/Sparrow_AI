@@ -207,7 +207,7 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const { reading, rules } = await readBrief(client, brief);
   festival = festival || reading?.goal === 'greeting';
   const occasion = festival
-    ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the greeting in Title Case (for example "Happy New Year 2027"), "subline" a short heartfelt wish that is one complete sentence of at most 9 words, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" sets the occasion in a real place from this business\'s own industry, with accurate traditional decorations. No landmarks, clock towers or foreign city skylines.'
+    ? 'This is a festival or occasion greeting for the occasion named in the brief. "headline" is the greeting in Title Case (for example "Happy New Year 2027"), "subline" a short heartfelt wish that is one complete sentence of at most 9 words, "points" empty, "cta" empty. "primary_text" is a warm caption with no selling. "image_prompt" is a daytime photograph of one of this business\'s own offerings, with one small accurate traditional touch; no clocks, fireworks or lanterns. No landmarks, clock towers or foreign city skylines.'
     : '';
   // Three options in three different styles, or all in the style that was picked.
   // "5 hooks" style briefs put the whole list on the first design.

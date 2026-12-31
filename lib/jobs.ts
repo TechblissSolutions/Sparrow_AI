@@ -81,7 +81,10 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['dark', 'light'] : ['light'];
   const theme = nextTheme(client.brand.last_theme, tones);
   const tone = theme.tone;
-  copy = { ...copy, serif: theme.serif };
+  // Each design shows the next thing the business offers, so the picture is always about its own trade.
+  const offerings: string[] = client.profile?.offerings ?? [];
+  const turn = (Number(String(client.brand.last_theme ?? '').split(':')[2] ?? -1) + 1) || 0;
+  copy = { ...copy, serif: theme.serif, subject: offerings.length ? offerings[turn % offerings.length] : undefined };
   if (!client.brand.services?.length && client.profile?.offerings?.length) {
     try {
       const services = await shortServices(client.profile.offerings);
@@ -97,7 +100,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
     style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
-    style ? '' : 'COLOUR GRADE: grade the whole picture in the brand palette, including sky, shadows and materials. No cold blue-grey cast unless the brand colours are blue. No fireworks, confetti or lens flare.',
+    style ? '' : 'A REAL PHOTOGRAPH ONLY: true-to-life materials and scale. No drawings, sketches, paper or toy models, gears, clocks, lanterns, fireworks, confetti, light trails or lens flare. Keep the brand colours as a gentle warmth in light and materials, with natural sky and surroundings.',
+    !style && tone === 'light' ? 'TIME OF DAY: bright daylight or clear early morning with a pale open sky, even where the scene above says night, midnight, evening or dusk.' : '',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
@@ -116,8 +120,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed', tone } : undefined);
   if (img.data.length > 4_000_000) fail(502, 'The image is too large to serve. Try again.');
   const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, ${img.mime}, ${img.data}) returning id`;
-  await db()`update clients set brand = brand || ${db().json({ last_theme: `${theme.id}:${theme.tone}` })} where id = ${client.id}`;
-  client.brand = { ...client.brand, last_theme: `${theme.id}:${theme.tone}` };
+  await db()`update clients set brand = brand || ${db().json({ last_theme: `${theme.id}:${theme.tone}:${turn}` })} where id = ${client.id}`;
+  client.brand = { ...client.brand, last_theme: `${theme.id}:${theme.tone}:${turn}` };
   return m.id as string;
 }
 
