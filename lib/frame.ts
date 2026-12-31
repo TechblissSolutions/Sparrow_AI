@@ -1,4 +1,4 @@
-// The brand frame drawn on every design: headline area on top, services strip and footer below.
+// The brand frame drawn on every design: headline area on top, a slim footer below.
 // Only the words and the hero picture change from post to post. Code draws the rest, so it is always exact.
 import { join } from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
@@ -48,36 +48,6 @@ async function fitted(value: string, face: keyof typeof FACES, size: number, wid
   return t;
 }
 
-/** The services shown in the strip: the ones typed in Settings, else what the business analysis found. */
-export function frameServices(client: any): string[] {
-  const typed = client.brand?.services;
-  // Offerings are only used as they are when they are already short: a cut-off name is worse than none.
-  const list = Array.isArray(typed) && typed.length ? typed : (client.profile?.offerings ?? []).filter((s: unknown) => String(s).length <= 22);
-  return list.map((s: unknown) => clean(s, 26)).filter(Boolean).slice(0, 5);
-}
-
-const ICONS: [RegExp, string][] = [
-  [/legal|\blaw\b|title|registry|compliance/i, '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>'],
-  [/invest|finance|loan|return|wealth/i, '<path d="M4 20h16M6 17v-4M11 17V9M16 17v-6M5 9l5-4 4 3 6-5"/>'],
-  [/factor|manufactur|industr|plant/i, '<path d="M3 21V10l6 4v-4l6 4V4h4l2 17z"/><path d="M7 18h2M12 18h2"/>'],
-  [/warehouse|storage|logistic/i, '<path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/>'],
-  [/consult|advis|legal/i, '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'],
-  [/deal|transparen|invest|finance/i, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'],
-  [/commercial|office|space|shop/i, '<path d="M5 21V3h14v18zM9 7h2M13 7h2M9 11h2M13 11h2M10 21v-5h4v5"/>'],
-  [/crm|customer|contact|lead/i, '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>'],
-  [/funnel|sales|pipeline/i, '<path d="M3 4h18l-7 8v7l-4-2v-5z"/>'],
-  [/mail|sms|message|whatsapp|chat/i, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
-  [/automat|ai\b|agent|workflow/i, '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'],
-  [/book|calendar|appointment|schedul/i, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>'],
-  [/cloud|workspace|host/i, '<path d="M7 19h11a4 4 0 0 0 0-8 6 6 0 0 0-11.500-1.500A4.800 4.800 0 0 0 7 19z"/>'],
-  [/secur|cyber|protect/i, '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>'],
-  [/seo|search/i, '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>'],
-  [/web|site/i, '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'],
-  [/market|ads?\b|social|brand|campaign/i, '<path d="M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6"/>'],
-  [/property|real estate|plot|warehouse|factory|interior/i, '<path d="M3 21V10l9-7 9 7v11zM9 21v-7h6v7"/>'],
-];
-const icon = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] ?? '<path d="M12 3l2.800 5.700 6.200.9-4.500 4.400 1.100 6.200L12 17.300 6.400 20.200l1.100-6.200L3 9.600l6.200-.9z"/>';
-
 const CONTACT_ICONS: Record<string, string> = {
   phone: '<path d="M5 3h4l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
@@ -99,8 +69,9 @@ export const frameLogoBox = (W: number, H: number) => { const u = Math.min(W, H 
 export async function frameLayers(client: any, copy: Copy, detailed: boolean, W: number, H: number, palette: Palette | undefined, tone: 'light' | 'dark' = 'dark'): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
-  const headline = headlineCase(clean(copy.headline, 70)), subline = clean(copy.subline, 80);
-  const support = clean(copy.support || client.brand?.about, 90), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
+  const headline = headlineCase(clean(copy.headline, 60)), subline = clean(copy.subline, 70);
+  // One line under the headline is enough.
+  const support = subline ? '' : clean(copy.support || client.brand?.about, 70), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
   const width = W * 0.9;
@@ -125,7 +96,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     y += mask.h + Math.round(34 * u);
   }
   const list = copy.festival ? undefined : copy.list;
-  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 4) : [];
+  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 3) : [];
   for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [rows.length ? '' : support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);
@@ -134,7 +105,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   }
   if (rows.length) {
     // The list is printed by code on solid cards, so every word is exact and readable on any picture.
-    const floor = H - Math.round(370 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
+    const floor = H - Math.round(240 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
     const rowH = Math.min(Math.round((list === 'versus' ? 190 : 104) * u), Math.floor((floor - y - gap * (rows.length - 1)) / rows.length));
     for (const [i, row] of rows.entries()) {
       const wrong = list === 'versus' && i === 0, badge = Math.round(Math.min(rowH * 0.62, 62 * u)), pad = Math.round(24 * u);
@@ -170,32 +141,14 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   const shine = mix(accent, '#FFFFFF', 0.45), deep = mix(accent, '#000000', 0.12);
   const onAccent = 0.299 * ar + 0.587 * ag + 0.114 * ab > 120 ? mix(base, '#000000', 0.35) : '#FFFFFF';
   const gold = (id: string, x2: number, y2: number) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${deep}"/><stop offset="0.5" stop-color="${shine}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
-  const services = frameServices(client);
-
-  // Two parabolas, both highest in the middle: one opens the services band, one the contact band.
-  const bandH = Math.round((services.length ? 300 : 168) * u), rise = (services.length ? 44 : 22) * u, low = 22 * u, footH = Math.round(168 * u);
-  const above = Math.round(54 * u), height = bandH + above, top = H - height, footTop = height - footH;
-  const curve = (y: number, depth: number) => `M0 ${y + depth}Q${W / 2} ${y - depth} ${W} ${y + depth}`;
-  const area = (y: number, depth: number) => `${curve(y, depth)}V${height}H0Z`;
+  // A slim footer: one curve, the button and the contact line, so the artwork gets the canvas.
+  const low = 22 * u, footTop = Math.round(34 * u), height = footTop + Math.round(168 * u), top = H - height;
+  const curve = (y: number) => `M0 ${y + low}Q${W / 2} ${y - low} ${W} ${y + low}`;
   const line = (d: string, width: number, opacity = 1) => `<path d="${d}" fill="none" stroke="url(#g)" stroke-width="${width}" stroke-opacity="${opacity}"/>`;
-  const at = (x: number) => above + rise * (2 * x / W - 1) ** 2;
-  const cell = (W * 0.94) / Math.max(1, services.length), x0 = W * 0.03;
-  const medals = services.map((s, i) => {
-    const cx = x0 + cell * (i + 0.5), cy = at(cx), r = 36 * u, size = 40 * u;
-    return `<circle cx="${cx}" cy="${cy}" r="${r + 7 * u}" fill="${accent}" fill-opacity="0.22"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${mix(dark, base, 0.5)}" stroke="url(#g)" stroke-width="${3 * u}"/><g transform="translate(${cx - size / 2},${cy - size / 2}) scale(${size / 24})" fill="none" stroke="${shine}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>`;
-  }).join('');
-  const upper = services.length
-    ? `<path d="${area(above, rise)}" fill="url(#s)"/>${line(curve(above - 11 * u, rise), 1.5 * u, 0.55)}${line(curve(above, rise), 5 * u)}${medals}`
-    : '';
   layers.push({
-    input: svg(W, height, `<defs>${gold('g', 1, 0)}<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(dark, base, 0.4)}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="f"><stop offset="0" stop-color="${base}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.1)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>${upper}<path d="${area(footTop, low)}" fill="url(#f)"/>${line(curve(footTop - 9 * u, low), 1.5 * u, 0.55)}${line(curve(footTop, low), 4 * u)}`),
+    input: svg(W, height, `<defs>${gold('g', 1, 0)}<linearGradient id="f"><stop offset="0" stop-color="${base}"/><stop offset="0.5" stop-color="${mix(base, '#FFFFFF', 0.1)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs><path d="${curve(footTop)}V${height}H0Z" fill="url(#f)"/>${line(curve(footTop - 9 * u), 1.5 * u, 0.55)}${line(curve(footTop), 4 * u)}`),
     left: 0, top,
   });
-  for (const [i, s] of services.entries()) {
-    const cx = x0 + cell * (i + 0.5);
-    const t = await fitted(s, 'label', 22 * u, cell * 0.9, 54 * u);
-    layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: top + Math.round(at(cx) + 48 * u) });
-  }
 
   // Call to action: a solid button in the accent colour.
   const action = await fitted(clean(client.brand?.contact?.cta, 48) || 'Get in touch today', 'title', 28 * u, W * 0.7, 44 * u, onAccent);

@@ -29,10 +29,10 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       : look
       ? `${look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText
-      ? `BRAND THEME (the same on every design of this brand): premium 3D hero art on a ${tone === 'light' ? 'bright, pale, airy background (ivory and soft tints of the brand colours)' : 'deep, dark background in the brand colours'}, glossy glass and metallic materials, ${tone === 'light' ? 'clean soft daylight' : 'glowing rim light'}, soft bokeh and a subtle reflective floor. One striking central visual that explains the subject at a glance. Never a plain stock photo or flat clip art.`
+      ? `BRAND THEME (the same on every design of this brand): premium advertising photography of a real, recognisable scene, one clear subject, cinematic soft light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents in the light. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, centred, between 34% and 72% of the height.'} Keep the top third and the bottom quarter plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
+      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, centred, between 30% and 80% of the height.'} Keep the top third and the bottom sixth plain and ${tone === 'light' ? 'pale' : 'dark'}: the logo, headline and footer are added there afterwards.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,
@@ -45,6 +45,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       : 'Do not put any words or lettering in the image.',
     styled ? 'The attached STYLE REFERENCE is a past post by this brand. Match its layout, typography feel, colour mood and level of finish. Do not copy its words, logo, contact details or photograph.' : '',
     ...extra,
+    'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures or laboratory apparatus, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
     appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
     `Final reminder: the picture must clearly show this scene: ${appText ? noDigits(brief) : brief}`,

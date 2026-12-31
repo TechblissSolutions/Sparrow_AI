@@ -21,13 +21,23 @@ export const isHex = (v: unknown): v is string => typeof v === 'string' && HEX.t
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a: string, b: string, t: number) => `#${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 
+const lum = (h: string) => { const [r, g, b] = rgb(h); return 0.299 * r + 0.587 * g + 0.114 * b; };
+const vivid = (h: string) => Math.max(...rgb(h)) - Math.min(...rgb(h)) >= 40;
+/** Red-orange to yellow: rich when bright, muddy when darkened. */
+const warm = (h: string) => { const [r, g, b] = rgb(h); if (!vivid(h) || r < g || g < b) return false; const hue = (60 * (g - b)) / (r - b); return hue >= 16 && hue <= 62; };
+
 /** Gives each brand colour a job. A brand with one colour gets tints of it. */
 export function derivePalette(colours: string[]): Palette | undefined {
   const c = colours.filter(isHex).map((x) => x.toUpperCase());
   if (!c.length) return undefined;
-  const primary = c[0];
-  const secondary = c[1] ?? mix(primary, '#FFFFFF', 0.35);
-  return { primary, secondary, accent: c[2] ?? c[1] ?? mix(primary, '#FFFFFF', 0.55), dark: mix(primary, '#000000', 0.82), light: mix(primary, '#FFFFFF', 0.94) };
+  const deep = c.find((x) => !warm(x) && lum(x) < 170 && vivid(x));
+  const primary = deep ?? c[0];
+  const rest = c.filter((x) => x !== primary);
+  const secondary = rest[0] ?? mix(primary, '#FFFFFF', 0.35);
+  const accent = rest.find(warm) ?? rest[1] ?? rest[0] ?? mix(primary, '#FFFFFF', 0.55);
+  // A brand with only warm colours sits on a deep navy-charcoal instead of brown.
+  const dark = deep ? mix(deep, '#000000', 0.72) : warm(primary) ? '#121826' : mix(primary, '#000000', 0.82);
+  return { primary, secondary, accent, dark, light: mix(primary, '#FFFFFF', 0.94) };
 }
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);

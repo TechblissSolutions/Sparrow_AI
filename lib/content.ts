@@ -95,13 +95,13 @@ ${block('slots', slots)}`);
 
 export type Draft = { label: string; title?: string; body: string; hashtags?: string[]; cta?: string; headline?: string; subline?: string; support?: string; festival?: boolean; image_prompt: string; meta_description?: string; slug?: string; seo_title?: string; excerpt?: string; tags?: string[] };
 
-const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: one specific, unexpected concept or visual metaphor (never a generic laptop, handshake or glowing network), hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
+const ART = `"image_prompt" is an art direction of 60-100 words for a finished designed post: one real, photographable scene a customer would recognise at a glance (a person, place or object from their working day; never brains, robots, holograms, glowing networks, floating icons or abstract sculptures), hero subject from this business's real world, composition and layout, lighting, depth, texture and mood. Be specific and different for each item. Do not write any wording, numbers, years, dates, calendars, signs, screens, charts, colour codes, logos or other companies' brands in it.`;
 
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
   const { reading, rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
   const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).
 Return {"versions":[{"label","title","headline","subline","support","body","hashtags":[],"cta","image_prompt"}]}.
-"headline" is the text set on the artwork: at most 7 words, punchy and true. "subline" is at most 12 words and "support" is one sentence of at most 12 words, both set under the headline. "cta" is at most 4 words.
+"headline" is the text set on the artwork: at most 6 everyday words, punchy and true, no jargon. "subline" is at most 12 words and "support" is one sentence of at most 12 words, both set under the headline. "cta" is at most 4 words.
 ${rules}
 ${CHANNEL_RULES[post.channel] ?? ''}
 ${account ? VOICE_BY_OWNER[account.owner_type] : ''}
@@ -169,18 +169,10 @@ export const CHANNELS: Record<string, string> = {
   facebook: 'Facebook: "primary_text" is a friendly, conversational post of at most 400 characters. At most 2 "hashtags".',
 };
 
-/** Short labels for the services strip, made once from the offerings and then kept for every design. */
-export async function shortServices(offerings: string[]) {
-  const out = await askJson<{ services: string[] }>(`Turn these offerings into at most 5 short service labels for a design footer. Each label is 1 to 3 words, at most 20 characters, a complete name that never ends mid-phrase. Use only these offerings.
-Return {"services":[]}.
-${block('offerings', offerings)}`, 0.2);
-  return (Array.isArray(out.services) ? out.services : []).map((s) => String(s).trim()).filter((s) => s && s.length <= 22).slice(0, 5);
-}
-
 export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email' | 'whatsapp' | 'reel', brief: string, language = 'English', festival = false, channel = '', chosen = '') {
   const shape = {
     ad: '3 ad concepts with different angles: {"label","headline" (<=40 chars),"primary_text" (<=125 chars),"cta","image_prompt"}',
-    social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"support" (one sentence of <=12 words on what the business does for the reader),"points" (0-3 labels of <=3 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
+    social: '3 social posts with different angles: {"label","headline" (<=7 words, set on the artwork),"subline" (<=12 words),"support" (one sentence of <=12 words on what the business does for the reader),"points" (0-3 labels of <=4 words, only facts stated in the brief or business profile),"primary_text","hashtags":[],"cta","image_prompt"}',
     email: '2 marketing emails with different angles: {"label","subject","preheader","headline","paragraphs":[],"cta","image_prompt"}',
     whatsapp: '3 WhatsApp broadcast messages with different angles: {"label","headline" (<=6 words, set on the artwork),"subline" (<=10 words),"support" (<=12 words),"primary_text" (the message, at most 400 characters, friendly, one clear action, no hashtags),"cta","hashtags":[],"image_prompt"}',
     reel: '3 short-video (Reel or Short) concepts of 20 to 30 seconds: {"label","headline" (the on-screen hook, <=8 words),"subline" (<=10 words),"primary_text" (the script as numbered scenes, each as "1. Visual: ... Voice: ...", separated by blank lines, 5 to 7 scenes),"hashtags":[],"cta","image_prompt" (the cover frame)}',
@@ -199,6 +191,7 @@ Return {"items":[...]}. "cta" is at most 4 words.
 ${channelNote}
 ${ART}
 ${occasion}
+Write like a person talking to a busy shop owner: short everyday words, no jargon such as "pipeline", "lifecycle", "behavioral" or "contextualized". The headline is at most 6 words.
 ${styles}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business.' : ''}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
