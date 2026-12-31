@@ -1,7 +1,7 @@
 import type { Guide } from './guide';
 import { lookOf } from './looks';
 // The design brief sent to the image model.
-export type Copy = { headline?: string; subline?: string; points?: string[]; cta?: string; support?: string; festival?: boolean; language?: string; look?: string; list?: 'tick' | 'number' | 'versus'; off_offer?: boolean };
+export type Copy = { headline?: string; subline?: string; points?: string[]; cta?: string; support?: string; festival?: boolean; language?: string; look?: string; list?: 'tick' | 'number' | 'versus'; off_offer?: boolean; serif?: boolean };
 /** When the app prints the words itself, numbers and years in the scene description only tempt the model to draw them. */
 const noDigits = (t: string) => t.replace(/\b\d[\d,.:%/-]*\b/g, '').replace(/\b(calendar|date|year|poster|signboard|sign|banner|billboard|screen|dashboard|chart|graph|invoice|document|label|price tag)s?\b/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
 const clean = (s: unknown, max: number) => { const t = String(s ?? '').replace(/["\n]+/g, ' ').trim(); return t.length <= max ? t : ''; };

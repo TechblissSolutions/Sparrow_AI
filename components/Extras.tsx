@@ -133,6 +133,18 @@ export function BrandDna({ data, admin, run, busy }: Props) {
           </div>
         ))}
       </div>
+      {admin && <div style={{ marginTop: 14 }}>
+        <h3>White logo for dark designs</h3>
+        <div className="muted">Upload the light version of this brand's logo, with a transparent background. With it, designs rotate between light and dark looks.</div>
+        {data.client.brand.logo_light && <div className="markbox" style={{ background: '#1C1420' }}><img src={`/api/media/${data.client.brand.logo_light}`} alt="White logo" /></div>}
+        <label>Choose a white logo<input type="file" accept="image/png,image/webp,image/svg+xml" disabled={busy} onChange={(e) => {
+          const file = e.target.files?.[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => run('Saving the white logo', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'logo_light', file: reader.result }));
+          reader.readAsDataURL(file);
+        }} /></label>
+        {data.client.brand.logo_light && <button disabled={busy} onClick={() => run('Removing the white logo', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'logo_light', remove: true }))}>Remove white logo</button>}
+      </div>}
       {admin && <GuideCard data={data} run={run} busy={busy} />}
       {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving the footer and services', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'frame', services: f.services, about: f.about })); }}>
         <h3>Services strip and about line</h3>

@@ -191,7 +191,10 @@ export async function addBranding(client: any, img: { mime: string; data: Buffer
     if (own) client = { ...client, strip: own.data as Buffer };
   }
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
-  const id = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
+  const usual = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;
+  // The brand's own white logo goes on dark designs.
+  const white = text?.tone === 'dark' && client.brand.logo_light && (await logoTone(client)) === 'light';
+  const id = white ? client.brand.logo_light : usual;
   const p = position(client.brand);
   try {
     img = await enlarge(img);

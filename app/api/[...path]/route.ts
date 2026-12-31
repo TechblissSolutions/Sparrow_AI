@@ -521,7 +521,8 @@ const routes: [string, RegExp, Handler][] = [
       await db()`update clients set brand = brand || ${db().json({ style_ref: m.id })} where id = ${id}`;
       return { ok: true };
     }
-    const kind = ['logo', 'favicon'].includes(body.kind) ? body.kind : fail(400, 'Choose logo or favicon');
+    if (body.kind === 'logo_light' && body.remove) { await db()`update clients set brand = brand - 'logo_light' where id = ${id}`; return { ok: true }; }
+    const kind = ['logo', 'favicon', 'logo_light'].includes(body.kind) ? body.kind : fail(400, 'Choose logo or favicon');
     const m = String(body.file ?? '').match(/^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/);
     if (!m || m[1].length > 2_800_000) fail(400, 'Upload an image under 2 MB');
     const media = (await storeMark(id, Buffer.from(m![1], 'base64'))) ?? fail(400, 'That image could not be read');

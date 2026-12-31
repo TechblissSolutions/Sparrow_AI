@@ -10,6 +10,7 @@ import { db } from './db';
 import { fillContacts } from './contacts';
 import { fail } from './http';
 import { addBranding, logoNote, logoTone } from './overlay';
+import { nextTheme } from './themes';
 import { addDays, zoned } from './time';
 
 export const incomplete = () => fail(502, 'The AI reply was incomplete. Try again.');
@@ -76,8 +77,11 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const detected = await logoTone(client);
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
   const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
-  // The design follows the logo: a dark logo gets a light design, so the logo is used exactly as it is.
-  const tone = detected;
+  // The logo is used exactly as it is, so a dark logo needs a light design unless a white version has been uploaded.
+  const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['light', 'dark'] : ['light'];
+  const theme = nextTheme(client.brand.last_theme, tones);
+  const tone = theme.tone;
+  copy = { ...copy, serif: theme.serif };
   if (!client.brand.services?.length && client.profile?.offerings?.length) {
     try {
       const services = await shortServices(client.profile.offerings);
@@ -92,6 +96,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
+    style ? '' : `LOOK OF THIS DESIGN (it changes from post to post): ${theme.scene}.`,
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
@@ -110,6 +115,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed', tone } : undefined);
   if (img.data.length > 4_000_000) fail(502, 'The image is too large to serve. Try again.');
   const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, ${img.mime}, ${img.data}) returning id`;
+  await db()`update clients set brand = brand || ${db().json({ last_theme: theme.id })} where id = ${client.id}`;
+  client.brand = { ...client.brand, last_theme: theme.id };
   return m.id as string;
 }
 

@@ -139,8 +139,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   let y = box.top + box.height + Math.round(44 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
-    // Warm brands (copper, gold, maroon) get a serif headline, which reads as established rather than app-like.
-    const [pr, pg, pb] = rgb(primary), serif = pr > pg && pr - pb > 40;
+    const serif = !!copy.serif;
     const mask = await fitted(headline, serif ? 'serif' : 'title', (serif ? 92 : 76) * u, width, (headline.length <= 22 ? 125 : 215) * u);
     // On a dark header: a gold gradient from the accent. On a light one: the brand's own dark colour.
     const stops = light ? [ink, ink, ink] : serif ? [mix(primary, '#FFFFFF', 0.25), mix(accent, '#FFFFFF', 0.45), mix(primary, '#FFFFFF', 0.25)] : [accent, '#FFD978', accent];
