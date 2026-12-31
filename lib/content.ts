@@ -246,7 +246,7 @@ ${brandBlocks(client, about)}`;
   const source = `${brief}\n${brandBlocks(client, about)}`;
   const problems = (o: { items?: Creative[] }) => (o.items ?? []).slice(0, 3).flatMap((x, i) => [
     ...(count >= 2 && ((lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`)) ? [`Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`] : []),
-    ...invented([x.headline, x.subline, x.support, x.primary_text, ...(x.points ?? []), ...(x.diagram?.labels ?? []), x.diagram?.note].join('\n'), source).map((m) => `Remove the unsupported claim "${m}".`),
+    ...invented([x.headline, x.subline, x.support, x.primary_text, ...(x.points ?? []), ...(x.diagram?.labels ?? []), ...[x.diagram?.left, x.diagram?.right].flatMap((side) => (side ? [side.title, ...(side.lines ?? [])] : [])), x.diagram?.note].join('\n'), source).map((m) => `Remove the unsupported claim "${m}".`),
   ]);
   const wrong = problems(out);
   if (wrong.length) {
