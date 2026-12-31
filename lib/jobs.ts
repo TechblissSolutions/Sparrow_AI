@@ -69,9 +69,6 @@ export async function writePost(client: any, post: any, note: string) {
   return drafts.length;
 }
 
-// Greetings share one recipe: the occasion shown through the business's own world.
-const FESTIVE = 'a large, richly detailed festive centrepiece that only this business could use: the occasion\'s own symbol (for New Year a celebration of fresh beginnings without any digits, for Christmas a tree, for Diwali a diya and rangoli) constructed from its products, buildings or materials, in its own kind of place, with a festive foreground';
-
 /** The person the text-led posts are signed by. Without one saved, the company signs with its logo. */
 async function signer(client: any) {
   const media = async (id?: string) => (id ? ((await db()`select data from media where id = ${id} and client_id = ${client.id}`)[0]?.data as Buffer | undefined) : undefined);
@@ -122,8 +119,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
-    style || copy.list ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${copy.festival ? FESTIVE : theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
-    style || copy.list ? '' : `${direction(client)} No clocks, fireworks, lanterns, paper craft or sketches.`,
+    style || copy.list || copy.festival ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
+    style || copy.list || copy.festival ? '' : `${direction(client)} No clocks, fireworks, lanterns, paper craft or sketches.`,
     !style && tone === 'light' ? 'TIME OF DAY: bright daylight or clear early morning with a pale open sky, even where the scene above says night, midnight, evening or dusk.' : '',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);

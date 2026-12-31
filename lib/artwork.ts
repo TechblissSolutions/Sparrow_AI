@@ -30,13 +30,25 @@ export function craft(client: any) {
 /** The standing creative direction for every design of every brand. */
 export const direction = (client: any) => `CREATIVE DIRECTION: you lead a premium advertising agency. The hero artwork is the advertisement: it must stop someone scrolling and stay impressive with all text removed. Build one original visual metaphor that joins what this business sells with the subject of the post. Compose in three layers: a FOREGROUND of relevant detail that frames the subject, a large, richly detailed HERO in the middle that dominates the canvas, and a BACKGROUND with atmosphere and depth. Every element must serve the idea. ${craft(client).style} Realistic materials and reflections, natural soft shadows, selective depth of field, a few subtle particles or bokeh, premium colour grading. Avoid empty, minimal or template layouts, flat vector art, clipart, cheap gradients, random decorations and clutter.`;
 
+/** One calm, believable photograph for a greeting. Asked to invent a centrepiece, the model builds odd sculptures. */
+export function greetingScene(client: any, occasion: string) {
+  const land = outdoors(client), india = client.timezone === 'Asia/Kolkata' ? ' in India' : '';
+  const place = land ? `a finished, well-kept site of this business${india}: modern buildings, a clean internal road, green landscaped verges` : `this business's own workplace or best product${india}, beautifully presented`;
+  if (/new year/i.test(occasion)) return land
+    ? `Sunrise on a crisp first morning over ${place}. The wide, newly laid road runs straight from the foreground to the rising sun on the horizon, so the picture reads as a new road ahead. Soft early light, a clear open sky, long gentle shadows. No added decorations of any kind.`
+    : `First morning light over ${place}, with a clear open view ahead that reads as a fresh start. At most one small, natural touch such as fresh flowers. No other decorations.`;
+  if (/christmas/i.test(occasion)) return `One elegantly decorated, natural Christmas tree with a star, standing at one side of ${place}, with two or three wrapped gifts at its foot.`;
+  if (/diwali|deepavali/i.test(occasion)) return `A short row of small, real clay diyas with a few marigold petals in the near foreground, with ${place} softly behind in warm evening light.`;
+  return `${place}, with one small, true-to-life symbol of ${occasion || 'the occasion'} in the foreground at its real size.`;
+}
+
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80), cta = copy.festival || !detailed ? '' : clean(copy.cta, 30);
   const points = (detailed && Array.isArray(copy.points) ? copy.points : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, 3);
   const language = clean(copy.language, 20) || 'English';
   const look = copy.festival ? undefined : lookOf(copy.look);
-  // A greeting's written scene tends to fill up with clocks and fireworks, so its picture is built from what the business offers.
-  const scene = copy.festival && appText && copy.subject ? `${copy.subject}, as it really looks${client.timezone === 'Asia/Kolkata' ? ' in India' : ''}, dressed elegantly for the occasion` : brief;
+  // A greeting's written scene tends to fill up with clocks, fireworks and sculptures, so a fixed recipe per occasion is used.
+  const scene = copy.festival && appText ? greetingScene(client, headline) : brief;
   return [
     'You are an award-winning art director and graphic designer with more than 15 years of experience. Create a finished, post-ready campaign design, not a plain stock photo or a rough concept.',
     `Format: ${aspect}.`,
@@ -53,14 +65,16 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `Brand colours ${colours.join(', ')}: bring them in through lighting, colour grading, one headline accent and thin ornaments. Do not flood the background with a single brand colour. Never print colour codes.`
       : '',
     copy.festival
-      ? (appText ? 'This is a festival greeting: elegant and celebratory, with the business\'s own world as the hero. No sales message and no words. No clocks, fireworks or lanterns.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
+      ? (appText ? 'This is a festival greeting: calm, elegant, premium architectural or product photography. Everything is real and at its true size. Never build sculptures, giant objects or shapes out of products, materials, produce or flowers, and no rangoli, clocks, fireworks or lanterns. No sales message and no words.' : 'This is a festival greeting. A warm, richly detailed, culturally accurate festive scene set in a place from the industry above, with the traditional decorations of this occasion and an ornamental divider. No sales message.')
       : look
       ? `${look.list && craft(client).tech ? 'LOOK: an infographic backdrop: a smooth, rich brand-colour studio gradient with a few small, detailed 3D objects related to the subject along the edges and the bottom only, and a calm empty centre, because cards with text are added there.' : look.art} Keep it ${tone === 'light' ? 'bright and pale' : 'deep and dark'} at the top so the headline reads.`
       : appText
       ? `FINISH: premium campaign art, one clear subject, considered light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents. Follow the creative idea when one is given. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Make the hero artwork large: it fills the canvas from about 28% to 86% of the height, edge to edge in its setting.'} Keep only the top 27% calm and ${tone === 'light' ? 'pale' : 'dark'}, part of the same atmosphere, for the logo and headline. Continue the scene to the bottom edge; the lowest 14% holds only foreground ground or texture, because a slim footer fades in over it.`
+      ? copy.festival
+        ? `Do not put any words, letters, numbers or lettering anywhere in the image. The top 45% is open, ${tone === 'light' ? 'pale' : 'dark'} sky or soft background with nothing rising into it: the logo and greeting go there. The scene sits in the lower half and continues to the bottom edge; the lowest 14% holds only road or ground, because a slim footer fades in over it.`
+        : `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Make the hero artwork large: it fills the canvas from about 28% to 86% of the height, edge to edge in its setting.'} Keep only the top 27% calm and ${tone === 'light' ? 'pale' : 'dark'}, part of the same atmosphere, for the logo and headline. Continue the scene to the bottom edge; the lowest 14% holds only foreground ground or texture, because a slim footer fades in over it.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,
