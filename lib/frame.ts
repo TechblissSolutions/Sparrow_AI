@@ -133,15 +133,13 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const top = light ? '#FAF8F4' : dark;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(primary.slice(i, i + 2), 16));
   const ink = 0.299 * r + 0.587 * g + 0.114 * b < 120 ? primary : dark;
-  const fade = Math.round(H * 0.4);
-  layers.push({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.96"/><stop offset="0.7" stop-color="${top}" stop-opacity="0.82"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
 
   const box = frameLogoBox(W, H);
   let y = box.top + box.height + Math.round(44 * u);
   if (headline) {
     // The headline takes a gold gradient made from the accent colour.
     const serif = !!copy.serif;
-    const mask = await fitted(headline, serif ? 'serif' : 'title', (serif ? 92 : 76) * u, width, (headline.length <= 22 ? 125 : 215) * u);
+    const mask = await fitted(headline, serif ? 'serif' : 'title', (serif ? 108 : 92) * u, width, (headline.length <= 22 ? 140 : 240) * u);
     // On a dark header: a gold gradient from the accent. On a light one: the brand's own dark colour.
     const stops = light ? [ink, ink, ink] : serif ? [mix(primary, '#FFFFFF', 0.25), mix(accent, '#FFFFFF', 0.45), mix(primary, '#FFFFFF', 0.25)] : [accent, '#FFD978', accent];
     const fill = svg(mask.w, mask.h, `<defs><linearGradient id="h"><stop offset="0" stop-color="${stops[0]}"/><stop offset="0.5" stop-color="${stops[1]}"/><stop offset="1" stop-color="${stops[2]}"/></linearGradient></defs><rect width="${mask.w}" height="${mask.h}" fill="url(#h)"/>`);
@@ -161,6 +159,9 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     layers.push({ input: t.png, left: centre(t.w), top: y });
     y += t.h + Math.round(24 * u);
   }
+  // Drawn under the words and as deep as they reach: soft above, gone just below them, so the picture stays rich.
+  const fade = Math.min(H, Math.max(Math.round(H * 0.36), y + Math.round(170 * u))), hold = Math.min(0.85, y / fade).toFixed(2);
+  layers.unshift({ input: svg(W, fade, `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}" stop-opacity="0.9"/><stop offset="${hold}" stop-color="${top}" stop-opacity="0.7"/><stop offset="1" stop-color="${top}" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="${fade}" fill="url(#g)"/>`), left: 0, top: 0 });
   if (rows.length) {
     // The list is printed by code on solid cards, so every word is exact and readable on any picture.
     const floor = H - Math.round(340 * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
@@ -209,7 +210,7 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   }];
 
   // Where the items of one corner sit: distance from that side, and from the bottom.
-  const SPOTS = [[], [[100, 110]], [[75, 175], [150, 68]], [[68, 195], [66, 82], [180, 68]], [[55, 205], [152, 165], [75, 80], [182, 58]]];
+  const SPOTS = [[], [[100, 110]], [[76, 176], [154, 74]], [[68, 195], [66, 82], [180, 68]], [[55, 205], [152, 165], [75, 80], [182, 58]]];
   const logos: Buffer[][] = [client.corners?.left ?? [], client.corners?.right ?? []];
   const own = logos.some((l) => l.length);
   const services = own ? [] : frameServices(client);
@@ -226,9 +227,9 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
         layers.push({ input: logo.data, blend: 'multiply', left: Math.round(cx - logo.info.width / 2), top: Math.round(cy - logo.info.height / 2) });
         continue;
       }
-      const size = Math.round(40 * u);
-      layers.push({ input: svg(size, size, `<g transform="scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(item)}</g>`), left: Math.round(cx - size / 2), top: Math.round(cy - 38 * u) });
-      const t = await fitted(item, 'label', 18 * u, 122 * u, 52 * u, mix(dark, '#000000', 0.15));
+      const size = Math.round(48 * u);
+      layers.push({ input: svg(size, size, `<g transform="scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(item)}</g>`), left: Math.round(cx - size / 2), top: Math.round(cy - 46 * u) });
+      const t = await fitted(item, 'label', 22 * u, 132 * u, 60 * u, mix(dark, '#000000', 0.15));
       layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: Math.round(cy + 8 * u) });
     }
   }

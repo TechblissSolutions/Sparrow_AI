@@ -78,7 +78,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
   const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
   // The logo is used exactly as it is, so a dark logo needs a light design unless a white version has been uploaded.
-  const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['light', 'dark'] : ['light'];
+  const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['dark', 'light'] : ['light'];
   const theme = nextTheme(client.brand.last_theme, tones);
   const tone = theme.tone;
   copy = { ...copy, serif: theme.serif };
@@ -96,7 +96,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const prompt = (fixes: string[]) => artPrompt(client, brief, aspect, colours, copy, [
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
-    style ? '' : `LOOK OF THIS DESIGN (it changes from post to post): ${theme.scene}.`,
+    style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
+    style ? '' : 'COLOUR GRADE: grade the whole picture in the brand palette, including sky, shadows and materials. No cold blue-grey cast unless the brand colours are blue. No fireworks, confetti or lens flare.',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);
   let made = await makeImage(prompt([]), aspect, reference, client.brand.image_model, style);
@@ -115,8 +116,8 @@ export async function createImage(client: any, brief: string, aspect: string, re
   const img = await addBranding(client, made, guide.palette?.primary ?? colours[0] ?? '', guide, appText ? { copy, detailed: client.brand.text_level === 'detailed', tone } : undefined);
   if (img.data.length > 4_000_000) fail(502, 'The image is too large to serve. Try again.');
   const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, ${img.mime}, ${img.data}) returning id`;
-  await db()`update clients set brand = brand || ${db().json({ last_theme: theme.id })} where id = ${client.id}`;
-  client.brand = { ...client.brand, last_theme: theme.id };
+  await db()`update clients set brand = brand || ${db().json({ last_theme: `${theme.id}:${theme.tone}` })} where id = ${client.id}`;
+  client.brand = { ...client.brand, last_theme: `${theme.id}:${theme.tone}` };
   return m.id as string;
 }
 
