@@ -13,14 +13,15 @@ const FACES = {
 };
 type Face = keyof typeof FACES;
 const W = 1080, H = 1350, S = 2, LEFT = 90, WIDTH = 900;
-const INK = '#111214', GREY = '#5f636b', RED = '#d93a41', NIGHT = '#0d0e10';
+const INK = '#17181a', GREY = '#76736c', RED = '#d0483f', NIGHT = '#0d0e10', PAPER = '#f4f2ed', EDGE = '#dcd8ce';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clean = (v: unknown, max: number) => { const t = String(v ?? '').replace(/[\u2010-\u2012\u2212]/g, '-').replace(/\s+/g, ' ').trim(); return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, ''); };
 
-const NEEDS: Record<Diagram['type'], number> = { leak: 4, stairs: 3, versus: 8, matrix: 6, equation: 5, funnel: 3 };
+const NEEDS: Record<Exclude<Diagram['type'], 'system'>, number> = { leak: 4, stairs: 3, versus: 8, matrix: 6, equation: 5, funnel: 3 };
 /** The writer's diagram, or nothing when it is incomplete: a half-filled drawing looks broken. */
 export function diagramOf(value: any): Diagram | undefined {
-  const type = value?.type as Diagram['type'];
+  if (value?.type === 'system') return systemOf(value);
+  const type = value?.type as keyof typeof NEEDS;
   if (!Object.hasOwn(NEEDS, type ?? '')) return;
   // The two sides of a comparison arrive named, so their lines can never cross over.
   const raw = type === 'versus' && value.left && value.right
@@ -29,6 +30,15 @@ export function diagramOf(value: any): Diagram | undefined {
   const labels = (Array.isArray(raw) ? raw : []).map((l: unknown) => clean(l, 34)).filter(Boolean);
   if (labels.length < NEEDS[type]) return;
   return { type, labels: labels.slice(0, type === 'stairs' ? 5 : type === 'funnel' ? 4 : NEEDS[type]), note: clean(value.note, 48) };
+}
+
+/** A map of how the work fits together: cards of real parts, joined into one layer. */
+function systemOf(value: any): Diagram | undefined {
+  const list = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).map((x) => clean(x, max)).filter(Boolean).slice(0, n);
+  const cards = (Array.isArray(value.cards) ? value.cards : []).map((c: any) => ({ title: clean(c?.title, 22), tag: clean(c?.tag, 14), rows: list(c?.rows, 4, 28) }))
+    .filter((c: any) => c.title && c.rows.length >= 2).slice(0, 6);
+  if (cards.length < 4) return;
+  return { type: 'system', labels: [], cards: cards.slice(0, cards.length - (cards.length % 2)), muted: clean(value.muted, 30), layer: { title: clean(value.layer?.title, 30), steps: list(value.layer?.steps, 5, 14) } };
 }
 
 /** A readable brand colour for accents: pale brand colours would vanish on white. */
@@ -60,18 +70,23 @@ function sheet(bg: string) {
     return t.h;
   }
   const rect = (x: number, y: number, w: number, h: number, fill: string, r = 24) => { lines += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`; };
+  /** A white card with a thin edge and a soft shadow. */
+  const card = (x: number, y: number, w: number, h: number, r = 14) => {
+    lines += `<rect x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity="0.05"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#fff" stroke="${EDGE}" stroke-width="1.5"/>`;
+  };
   const path = (d: string, fill: string) => { lines += `<path d="${d}" fill="${fill}"/>`; };
   const line = (x1: number, y1: number, x2: number, y2: number, colour = INK, width = 6) => { lines += `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`; };
   const dot = (x: number, y: number, r: number, colour: string) => { lines += `<circle cx="${x}" cy="${y}" r="${r}" fill="${colour}"/>`; };
   async function finish() {
-    const drawn = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * S}" height="${H * S}" viewBox="0 0 ${W} ${H}">${lines}</svg>`);
+    const grid = bg === PAPER ? `<pattern id="g" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#e9e6df" stroke-width="1.5"/></pattern><rect width="${W}" height="${H}" fill="url(#g)"/>` : '';
+    const drawn = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * S}" height="${H * S}" viewBox="0 0 ${W} ${H}">${grid}${lines}</svg>`);
     return sharp({ create: { width: W * S, height: H * S, channels: 3, background: bg } }).composite([{ input: drawn }, ...layers]).png().toBuffer();
   }
-  return { words, rect, path, line, dot, layers, finish };
+  return { words, card, rect, path, line, dot, layers, finish };
 }
 type Sheet = ReturnType<typeof sheet>;
 
-type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; site: string };
+type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string };
 
 /** The signature: the person's photo (or the logo) with name and title. */
 async function signature(s: Sheet, who: Who, y: number, accent: string, dark: boolean) {
@@ -92,13 +107,39 @@ async function signature(s: Sheet, who: Who, y: number, accent: string, dark: bo
   await s.words(who.title, 'body', 26, x, y + 10, 700, dark ? '#9a9ea6' : GREY, { height: 36 });
 }
 
+/** Signature bottom left and the company mark bottom right. */
+async function footer(s: Sheet, who: Who, accent: string) {
+  const y = 1288, size = 68, px = size * S;
+  const face = who.photo ?? who.logo ?? who.brand;
+  if (face) {
+    const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${px / 2}" fill="#fff"/></svg>`);
+    const inner = who.photo ? px : Math.round(px * 0.72);
+    const pic = await sharp(face).resize(inner, inner, { fit: who.photo ? 'cover' : 'inside' }).ensureAlpha().png().toBuffer();
+    s.layers.push({ input: await sharp(circle).composite([{ input: pic, blend: who.photo ? 'in' : 'over', gravity: 'centre' }]).png().toBuffer(), left: 60 * S, top: (y - size / 2) * S });
+  }
+  const x = face ? 146 : 60;
+  await s.words(who.name, 'heavy', 28, x, y - 30, 500, INK, { height: 34 });
+  await s.words(who.site, 'body', 22, x, y + 8, 500, GREY, { height: 28 });
+  // The company mark only when a person signs, so the logo is not shown twice.
+  if (who.photo && who.brand) {
+    const mark = await sharp(who.brand).resize({ width: 220 * S, height: 64 * S, fit: 'inside' }).png().toBuffer();
+    const m = await sharp(mark).metadata();
+    s.layers.push({ input: mark, left: 1020 * S - (m.width ?? 0), top: y * S - Math.round((m.height ?? 0) / 2) });
+  }
+}
+
 async function statement(s: Sheet, c: Copy, who: Who, accent: string) {
-  await signature(s, who, 150, accent, false);
-  let y = 320;
+  await footer(s, who, accent);
+  let y = 150;
   y += await s.words(clean(c.headline, 90), 'heavy', 112, LEFT, y, WIDTH, INK, { height: 400 }) + 48;
   y += await s.words(clean(c.subline, 90), 'heavy', 86, LEFT, y, WIDTH, accent, { height: 280 }) + 72;
-  for (const p of (c.points ?? []).slice(0, 3)) y += await s.words(clean(p, 80), 'body', 46, LEFT, y, WIDTH, INK, { height: Math.max(30, 1230 - y) }) + 34;
-  await s.words(who.site, 'body', 27, LEFT, 1262, WIDTH, GREY);
+  y = Math.max(y, 800);
+  for (const p of (c.points ?? []).slice(0, 3)) {
+    s.card(60, y, 960, 112);
+    s.rect(96, y + 43, 26, 26, accent, 6);
+    await s.words(clean(p, 80), 'body', 36, 150, y, 840, INK, { height: 112, middle: true });
+    y += 132;
+  }
 }
 
 async function hottake(s: Sheet, c: Copy, who: Who, accent: string) {
@@ -114,7 +155,7 @@ const tint = (hex: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(255
 const mid = { align: 'centre', middle: true } as const;
 
 /** The diagrams, each drawn inside the area from y 440 to 1100 as solid, high-contrast blocks. */
-const DRAW: Record<Diagram['type'], (s: Sheet, labels: string[], accent: string) => Promise<void>> = {
+const DRAW: Record<Exclude<Diagram['type'], 'system'>, (s: Sheet, labels: string[], accent: string) => Promise<void>> = {
   async leak(s, [inflow, ...leaks], accent) {
     s.rect(LEFT, 440, WIDTH, 170, accent);
     await s.words(inflow, 'heavy', 60, 130, 440, 820, '#FFFFFF', { ...mid, height: 170 });
@@ -178,23 +219,68 @@ const DRAW: Record<Diagram['type'], (s: Sheet, labels: string[], accent: string)
   },
 };
 
-async function sketch(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
-  s.rect(0, 0, W, 16, accent, 0);
-  await s.words(clean(c.headline, 90), 'heavy', 88, LEFT, 68, WIDTH, INK, { height: 320, middle: true });
-  await DRAW[d.type](s, d.labels, accent);
-  if (d.note) {
-    s.rect(0, 1130, W, 92, INK, 0);
-    await s.words(d.note, 'heavy', 40, LEFT, 1143, WIDTH, '#FFFFFF', { ...mid, height: 66 });
+/** A large calm headline whose last words fade to grey. */
+async function headline(s: Sheet, text: string, muted: string, at = 58) {
+  const words = clean(text, 90);
+  let dark = words, light = clean(muted, 30);
+  if (!light) { const parts = words.split(' '), cut = Math.max(1, parts.length - Math.min(2, Math.floor(parts.length / 3))); dark = parts.slice(0, cut).join(' '); light = parts.slice(cut).join(' '); }
+  const used = await s.words(dark, 'heavy', 68, 60, at, 960, INK, { height: light ? 150 : 210 });
+  await s.words(light, 'heavy', 68, 60, at + used + 12, 960, '#8d897f', { height: 76 });
+}
+
+/** The map: cards down both sides, joined to a spine that feeds one shared layer. */
+async function system(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
+  await headline(s, c.headline ?? '', d.muted ?? '');
+  const cards = d.cards!, rows = cards.length / 2, top = 268, bottom = 1048, gap = 26, h = (bottom - top - gap * (rows - 1)) / rows;
+  s.line(540, top + 20, 540, 1090, accent, 5);
+  for (const [i, card] of cards.entries()) {
+    const right = i % 2, x = right ? 590 : 60, y = top + Math.floor(i / 2) * (h + gap), mid = y + h / 2;
+    s.line(right ? 540 : 490, mid, right ? 590 : 540, mid, '#b9b4a8', 3);
+    s.dot(540, mid, 9, accent);
+    s.card(x, y, 430, h);
+    s.rect(x, y + 20, 7, 34, accent, 3);
+    await s.words(card.title!, 'heavy', 29, x + 28, y + 18, card.tag ? 250 : 380, INK, { height: 38 });
+    if (card.tag) await s.words(card.tag, 'body', 20, x + 285, y + 26, 125, GREY, { height: 26, align: 'centre' });
+    s.line(x + 24, y + 72, x + 406, y + 72, EDGE, 2);
+    const list = card.rows!, row = Math.min(62, (h - 90) / list.length);
+    for (const [j, label] of list.entries()) {
+      const ry = y + 82 + j * row;
+      s.rect(x + 28, ry + row / 2 - 8, 16, 16, tint(accent, 1 - j * 0.2), 4);
+      await s.words(label, 'body', 24, x + 62, ry, 344, INK, { height: row, middle: true });
+    }
   }
-  await signature(s, who, d.note ? 1286 : 1255, accent, false);
+  const layer = d.layer!, steps = layer.steps ?? [];
+  s.card(60, 1090, 960, 134);
+  await s.words(layer.title ?? '', 'heavy', 27, 90, 1104, 640, INK, { height: 34 });
+  // The logos the brand already shows in its footer, so only tools it has chosen appear.
+  for (const [i, mark] of (who.marks ?? []).slice(0, 6).entries()) {
+    const icon = await sharp(mark).resize(30 * S, 30 * S, { fit: 'inside' }).png().toBuffer();
+    s.layers.push({ input: icon, left: (984 - i * 44 - 30) * S, top: 1105 * S });
+  }
+  const w = steps.length ? (900 - 18 * (steps.length - 1)) / steps.length : 0;
+  for (const [i, step] of steps.entries()) {
+    const x = 90 + i * (w + 18), last = i === steps.length - 1;
+    s.rect(x, 1154, w, 50, last ? accent : PAPER, 10);
+    if (i) s.line(x - 14, 1179, x - 4, 1179, accent, 4);
+    await s.words(step, 'body', 22, x + 6, 1154, w - 12, last ? '#FFFFFF' : INK, { ...mid, height: 50 });
+  }
+  await footer(s, who, accent);
+}
+
+async function sketch(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
+  await headline(s, c.headline ?? '', d.muted ?? '', 170);
+  await DRAW[d.type as Exclude<Diagram['type'], 'system'>](s, d.labels, accent);
+  if (d.note) await s.words(d.note, 'body', 34, 60, 1134, 960, GREY, { ...mid, height: 80 });
+  await footer(s, who, accent);
 }
 
 /** One finished post at the asked shape. The layout is 4:5; other shapes centre it on the same background. */
 export async function drawPoster(look: string, copy: Copy, who: Who, colour: string, aspect: string) {
-  const accent = accentOf(colour), d = look === 'sketch' ? diagramOf(copy.diagram) : undefined;
-  const dark = look === 'hottake', bg = dark ? NIGHT : '#ffffff';
+  const accent = accentOf(colour), found = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined, d = found;
+  const dark = look === 'hottake', bg = dark ? NIGHT : PAPER;
   const s = sheet(bg);
   if (dark) await hottake(s, copy, who, accent);
+  else if (d?.type === 'system') await system(s, copy, who, accent, d);
   else if (d) await sketch(s, copy, who, accent, d);
   else await statement(s, copy, who, accent);
   const [x, y] = aspect.split(':').map(Number);

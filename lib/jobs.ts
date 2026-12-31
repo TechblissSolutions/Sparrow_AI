@@ -79,6 +79,8 @@ async function signer(client: any) {
     title: String(person.name ? person.title || company : ''),
     photo: await media(person.name ? person.photo : undefined),
     logo: person.name ? undefined : await media(client.brand.favicon || client.brand.logo),
+    brand: await media(client.brand.logo || client.brand.favicon),
+    marks: (await Promise.all([...(client.brand.corners?.left ?? []), ...(client.brand.corners?.right ?? [])].map(media))).filter((m): m is Buffer => Boolean(m)),
     site: String(client.website ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
   };
 }

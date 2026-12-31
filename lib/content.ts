@@ -215,7 +215,7 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const count = kind === 'social' && !festival ? Math.min(Math.max(Math.trunc(Number(reading?.count) || 0), 0), 5) : 0;
   // A technology brand's LinkedIn audience saves and shares infographics, so all three options are one.
   const infographic = kind === 'social' && channel === 'linkedin' && craft(client).tech;
-  const mix = infographic ? ['sketch', 'statement', 'hottake'] : count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
+  const mix = infographic ? ['map', 'sketch', 'statement'] : count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
   const looks = festival || kind === 'email' || channel === 'reel' ? [] : lookOf(chosen) ? [chosen, chosen, chosen] : mix;
   const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : lookOf(id)!.copy}${count >= 2 && id === 'sketch' ? ` Use type "stairs" with exactly ${count} labels.` : ''}`).join('\n');
   const listRule = count >= 2 ? `THE BRIEF ASKS FOR ${count}. For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, and the headline says ${count}.
@@ -246,7 +246,7 @@ ${brandBlocks(client, about)}`;
   const source = `${brief}\n${brandBlocks(client, about)}`;
   const problems = (o: { items?: Creative[] }) => (o.items ?? []).slice(0, 3).flatMap((x, i) => [
     ...(count >= 2 && ((lookOf(looks[i])?.list && x.points?.length !== count) || !String(x.primary_text ?? '').includes(`${count}.`)) ? [`Give exactly ${count} in "points" where the item has a list, and number all ${count} in every "primary_text".`] : []),
-    ...invented([x.headline, x.subline, x.support, x.primary_text, ...(x.points ?? []), ...(x.diagram?.labels ?? []), ...[x.diagram?.left, x.diagram?.right].flatMap((side) => (side ? [side.title, ...(side.lines ?? [])] : [])), x.diagram?.note].join('\n'), source).map((m) => `Remove the unsupported claim "${m}".`),
+    ...invented([x.headline, x.subline, x.support, x.primary_text, ...(x.points ?? []), ...(x.diagram?.labels ?? []), ...(x.diagram?.cards ?? []).flatMap((c) => [c.title, c.tag, ...(c.rows ?? [])]), x.diagram?.layer?.title, ...(x.diagram?.layer?.steps ?? []), x.diagram?.muted, ...[x.diagram?.left, x.diagram?.right].flatMap((side) => (side ? [side.title, ...(side.lines ?? [])] : [])), x.diagram?.note].join('\n'), source).map((m) => `Remove the unsupported claim "${m}".`),
   ]);
   const wrong = problems(out);
   if (wrong.length) {
