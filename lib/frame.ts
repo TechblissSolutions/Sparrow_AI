@@ -71,7 +71,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
   const headline = headlineCase(clean(copy.headline, 60)), subline = clean(copy.subline, 70);
   // One line under the headline is enough.
-  const support = subline ? '' : clean(copy.support || client.brand?.about, 70), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
+  const support = subline || copy.off_offer ? '' : clean(copy.support || client.brand?.about, 70), cta = detailed && !copy.festival ? clean(copy.cta, 30) : '';
   const layers: OverlayOptions[] = [];
   const centre = (w: number) => Math.round((W - w) / 2);
   const width = W * 0.9;
@@ -96,7 +96,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
     y += mask.h + Math.round(34 * u);
   }
   const list = copy.festival ? undefined : copy.list;
-  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 3) : [];
+  const rows = list ? (copy.points ?? []).map((p) => clean(p, 60)).filter(Boolean).slice(0, list === 'versus' ? 2 : 5) : [];
   for (const [value, face, size, colour] of [[subline, 'strong', 32, light ? '#1D2233' : '#FFFFFF'], [rows.length ? '' : support, 'body', 27, light ? '#3C4256' : '#E4E0EC']] as const) {
     if (!value) continue;
     const t = await fitted(value, face, size * u, width, 90 * u, colour);

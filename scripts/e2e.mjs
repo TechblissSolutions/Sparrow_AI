@@ -274,6 +274,10 @@ for (const kind of ['linkedin', 'reel', 'whatsapp']) assert.equal((await diy(`cl
 const asked = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('Create '));
 assert.ok(asked.some((c) => c.body.contents[0].parts[0].text.includes('LinkedIn: "primary_text"')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('Scene') || c.body.contents[0].parts[0].text.includes('scenes')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('WhatsApp')));
 ok('LinkedIn, Reel script and WhatsApp content types are written to their own rules');
+const written = () => calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('Create ')).at(-1).body.contents[0].parts[0].text;
+await diy(`clients/${d}/creatives`, 'POST', { kind: 'social', channel: 'linkedin', brief: 'AI business growth, 5 hooks, Alex Hormozi style' });
+assert.ok(written().includes('THE BRIEF DECIDES THE TOPIC') && written().includes('exactly 5 items') && written().includes('who is speaking') && !written().includes('<source name="business">') && !written().includes('<source name="strategy">'));
+ok('a brief with its own topic leaves out the product list and keeps the asked style and count');
 const g1 = (await diy(`clients/${d}`)).client.brand.guide;
 assert.ok(g1 && g1.logo.has_tagline && g1.type_feel, 'guideline built from the logo');
 await diy(`clients/${d}/marks`, 'POST', { kind: 'guide', palette: { primary: '#112233', secondary: '#445566', accent: '#778899', dark: '#001122', light: '#EEF0F2' }, logo_use: 'mark' }, 200);

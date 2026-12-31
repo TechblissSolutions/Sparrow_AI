@@ -104,7 +104,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
 }
 
 export async function versionImage(client: any, post: any, v: any, brief: string) {
-  const copy = { subline: v.content.subline, support: v.content.support, points: v.content.points, festival: v.content.festival, language: v.content.language, headline: v.content.headline || (post.channel === 'blog' ? v.content.title : ''), cta: post.channel === 'blog' ? '' : v.content.cta };
+  const copy = { subline: v.content.subline, support: v.content.support, points: v.content.points, festival: v.content.festival, language: v.content.language, off_offer: v.content.off_offer, headline: v.content.headline || (post.channel === 'blog' ? v.content.title : ''), cta: post.channel === 'blog' ? '' : v.content.cta };
   const report = { issues: [] as string[] };
   const mediaId = await createImage(client, brief, aspectFor(post.channel), undefined, copy, report);
   const flags = [...(v.flags ?? []).filter((f: string) => !f.startsWith('Image: ')), ...report.issues.map((i) => `Image: ${i}`)];
