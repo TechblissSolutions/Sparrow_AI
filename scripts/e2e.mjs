@@ -262,7 +262,7 @@ const design = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.star
 assert.ok(design.includes('festival greeting') && design.includes('Typography (Hindi)') && !design.includes('button-style') && design.includes('full-bleed'));
 const done = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${fest.media_id}`)).arrayBuffer())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 const at = (x, y) => [...done.data.subarray((y * done.info.width + x) * 3, (y * done.info.width + x) * 3 + 3)];
-const bottom = at(3, done.info.height - 3);
+const bottom = at(Math.round(done.info.width / 2), done.info.height - 3);
 assert.ok(bottom.reduce((a, b) => a + b) < 400, `contact strip ${bottom}`);
 const middle = at(done.info.width / 2, 30);
 assert.ok(middle[0] > 150 && middle[1] < 110, `logo centred without a white box ${middle}`); ok('Hindi festival design with centred logo and exact contact strip');
@@ -270,16 +270,16 @@ await diy(`clients/${d}/marks`, 'POST', { kind: 'style', file: `data:image/png;b
 await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
 const parts = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('You are an award-winning')).at(-1).body.contents[0].parts;
 assert.ok(parts.some((p) => p.text === 'STYLE REFERENCE:') && parts.at(-1).inlineData); ok('style reference is sent to the image model');
-const own = await sharp({ create: { width: 1080, height: 146, channels: 3, background: '#00ff00' } }).png().toBuffer();
-await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', file: `data:image/png;base64,${white.toString('base64')}` }, 400);
-await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', file: `data:image/png;base64,${own.toString('base64')}` });
-const withStrip = await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
-const strip = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${withStrip.media_id}`)).arrayBuffer())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-const sy = strip.info.height - Math.round(strip.info.width * (124 + 70) / 1080), sx = 3;
-const green = [...strip.data.subarray((sy * strip.info.width + sx) * 3, (sy * strip.info.width + sx) * 3 + 3)];
-assert.ok(green[1] > 220 && green[0] < 40 && green[2] < 40, `own strip ${green}`);
-await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', remove: true });
-ok("a brand's own footer strip is printed above the contact bar");
+const green = await sharp({ create: { width: 120, height: 80, channels: 3, background: '#00ff00' } }).png().toBuffer();
+await diy(`clients/${d}/marks`, 'POST', { kind: 'corner', side: 'middle', file: `data:image/png;base64,${green.toString('base64')}` }, 400);
+await diy(`clients/${d}/marks`, 'POST', { kind: 'corner', side: 'left', file: `data:image/png;base64,${green.toString('base64')}` });
+const withLogo = await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
+const shotL = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${withLogo.media_id}`)).arrayBuffer())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+let lit = 0;
+for (let y = Math.round(shotL.info.height * 0.75); y < shotL.info.height; y++) for (let x = 0; x < shotL.info.width * 0.2; x++) { const o = (y * shotL.info.width + x) * 3; if (shotL.data[o + 1] > 220 && shotL.data[o] < 40 && shotL.data[o + 2] < 40) lit++; }
+assert.ok(lit > 500, `corner logo ${lit}`);
+await diy(`clients/${d}/marks`, 'POST', { kind: 'corner', side: 'left', remove: true });
+ok("a brand's own logos are printed in the footer corners");
 for (const kind of ['linkedin', 'reel', 'whatsapp']) assert.equal((await diy(`clients/${d}/creatives`, 'POST', { kind, brief: 'x' })).ids.length, 3);
 const asked = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('Create '));
 assert.ok(asked.some((c) => c.body.contents[0].parts[0].text.includes('LinkedIn: "primary_text"')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('Scene') || c.body.contents[0].parts[0].text.includes('scenes')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('WhatsApp')));
@@ -303,7 +303,7 @@ const appImg = sharp(Buffer.from(await (await fetch(`${APP}/api/media/${app.medi
 const { width: aw, height: ah } = await appImg.metadata();
 const band = async (y0, y1) => (await sharp(await appImg.clone().extract({ left: 0, top: Math.round(ah * y0), width: aw, height: Math.round(ah * (y1 - y0)) }).toBuffer()).stats()).channels.reduce((t, c) => Math.max(t, c.max), 0);
 assert.ok((await band(0.08, 0.35)) > 200, 'printed headline is bright text in the header');
-const foot = await appImg.clone().removeAlpha().extract({ left: 3, top: ah - 4, width: 1, height: 1 }).raw().toBuffer();
+const foot = await appImg.clone().removeAlpha().extract({ left: Math.round(aw / 2), top: ah - 4, width: 1, height: 1 }).raw().toBuffer();
 assert.ok(Math.abs(foot[0] - 0x11) < 12 && Math.abs(foot[1] - 0x22) < 12 && Math.abs(foot[2] - 0x33) < 12, `footer in the primary colour ${[...foot]}`);
 await diy(`clients/${d}/marks`, 'POST', { kind: 'frame', services: 'CRM, Funnels, Booking', about: 'Sample about line' });
 assert.deepEqual((await diy(`clients/${d}`)).client.brand.services, ['CRM', 'Funnels', 'Booking']);

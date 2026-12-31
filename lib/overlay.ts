@@ -186,9 +186,9 @@ export async function encode(pipeline: Sharp) {
 
 /** Adds the branding to a finished design: the full brand frame, or only logo and contact strip when the AI drew the words. */
 export async function addBranding(client: any, img: { mime: string; data: Buffer }, colour: string, guide?: Guide, text?: { copy: Copy; detailed: boolean; tone?: 'light' | 'dark' }) {
-  if (client.brand.footer_strip) {
-    const [own] = await db()`select data from media where id = ${client.brand.footer_strip} and client_id = ${client.id}`;
-    if (own) client = { ...client, strip: own.data as Buffer };
+  if (client.brand.corners) {
+    const load = async (ids: string[] = []) => (await Promise.all(ids.map(async (id) => (await db()`select data from media where id = ${id} and client_id = ${client.id}`)[0]?.data as Buffer | undefined))).filter(Boolean);
+    client = { ...client, corners: { left: await load(client.brand.corners.left), right: await load(client.brand.corners.right) } };
   }
   // Mark only, but the logo file has no separable mark: the favicon is used instead.
   const usual = guide?.logo_use === 'mark' && !guide.logo.mark_box && client.brand.favicon ? client.brand.favicon : client.brand.logo || client.brand.favicon;

@@ -498,17 +498,18 @@ const routes: [string, RegExp, Handler][] = [
       await db()`update clients set brand = brand || ${db().json({ services, about: str(body.about, 90) })} where id = ${id}`;
       return { ok: true };
     }
-    // The brand's own icon strip (partner and product logos) is printed exactly as uploaded.
-    if (body.kind === 'strip') {
-      if (body.remove) { await db()`update clients set brand = brand - 'footer_strip' where id = ${id}`; return { ok: true }; }
-      const s = String(body.file ?? '').match(/^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-      if (!s || s[1].length > 4_000_000) fail(400, 'Use a PNG, JPG or WebP image under 3 MB');
-      const bytes = Buffer.from(s![1], 'base64');
-      const { width = 0, height = 1 } = await sharp(bytes, { limitInputPixels: 25_000_000 }).metadata().catch(() => fail(400, 'That image could not be read'));
-      if (width / height < 4 || width / height > 14) fail(400, 'Use a wide, short strip, for example 1080 by 146 pixels');
-      const png = await sharp(bytes).resize({ width: 2160, withoutEnlargement: true }).png().toBuffer();
-      const [m] = await db()`insert into media (client_id, mime, data) values (${id}, 'image/png', ${png}) returning id`;
-      await db()`update clients set brand = brand || ${db().json({ footer_strip: m.id })} where id = ${id}`;
+    // The brand's own partner and product logos, shown in the two bottom corners of the footer exactly as uploaded.
+    if (body.kind === 'corner') {
+      const side: 'left' | 'right' = ['left', 'right'].includes(body.side) ? body.side : fail(400, 'Choose the left or right corner');
+      const corners = { left: [] as string[], right: [] as string[], ...c.brand.corners };
+      if (body.remove) corners[side] = [];
+      else {
+        const f = String(body.file ?? '').match(/^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/);
+        if (!f || f[1].length > 2_800_000) fail(400, 'Upload an image under 2 MB');
+        if (corners[side].length >= 4) fail(400, 'A corner holds up to 4 logos. Clear it to start again.');
+        corners[side] = [...corners[side], (await storeMark(id, Buffer.from(f![1], 'base64'))) ?? fail(400, 'That image could not be read')];
+      }
+      await db()`update clients set brand = brand || ${db().json({ corners })} where id = ${id}`;
       return { ok: true };
     }
     if (body.kind === 'style') {

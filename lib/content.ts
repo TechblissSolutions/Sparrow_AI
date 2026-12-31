@@ -1,6 +1,7 @@
 import { lookOf } from './looks';
 import { askJson, trendSearch } from './ai';
 import { plainPost } from './plain';
+import { withContact } from './frame';
 import { invented } from './claims';
 import { readBrief, type Reading } from './brief';
 import { STUDIO_LANGUAGES } from './models';
@@ -135,7 +136,7 @@ ${block('writing voice', account?.voice ?? {})}
 ${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
 ${block('current headlines', trends)}
 ${block('change request', note || 'none')}`, 0.7, true, 'gemini');
-  return (out.versions ?? []).slice(0, 3).map((raw) => (post.channel === 'blog' ? raw : plainPost(raw))).map((v) => (reading?.goal === 'greeting' ? { ...v, festival: true, cta: '' } : offTopic(reading) ? { ...v, off_offer: true } : v));
+  return (out.versions ?? []).slice(0, 3).map((raw) => { if (post.channel === 'blog') return raw; const v: any = plainPost(raw); return v.primary_text ? { ...v, primary_text: withContact(client, v.primary_text) } : v; }).map((v) => (reading?.goal === 'greeting' ? { ...v, festival: true, cta: '' } : offTopic(reading) ? { ...v, off_offer: true } : v));
 }
 
 export { writeBlog } from './blog';
@@ -243,7 +244,7 @@ ${brandBlocks(client, reading)}`;
     const again = await askJson<{ items: Creative[] }>(`${prompt}\nFIX THESE PROBLEMS FROM YOUR LAST ANSWER: ${[...new Set(wrong)].slice(0, 8).join(' ')}`, 0.8, true, 'gemini');
     if (problems(again).length < wrong.length) out = again;
   }
-  return (out.items ?? []).slice(0, 3).map((raw) => plainPost(raw)).map((x, i) => ({ ...x, language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
+  return (out.items ?? []).slice(0, 3).map((raw) => plainPost(raw)).map((x, i) => ({ ...x, ...(kind === 'social' && x.primary_text ? { primary_text: withContact(client, x.primary_text) } : {}), language, festival, ...(offTopic(reading) ? { off_offer: true } : {}), ...(looks[i] ? { look: looks[i] } : {}), ...(channel ? { channel } : {}) }));
 }
 
 export const chatReply = (client: any, history: { role: string; body: string }[], posts: unknown) => askJson<{

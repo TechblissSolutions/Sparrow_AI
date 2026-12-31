@@ -147,7 +147,7 @@ export function BrandDna({ data, admin, run, busy }: Props) {
       </div>}
       {admin && <GuideCard data={data} run={run} busy={busy} />}
       {admin && <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving the footer and services', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'frame', services: f.services, about: f.about })); }}>
-        <h3>Services strip and about line</h3>
+        <h3>Services and about line</h3>
         <div className="muted">Shown on every design. The footer uses the website and contact details saved for this brand.</div>
         <label>Services, up to 6, separated by commas<input name="services" defaultValue={(data.client.brand.services ?? []).join(', ')} placeholder="CRM, Funnels, Email & SMS, Automation, Booking" /></label>
         <label>What the company does, in one line<input name="about" maxLength={90} defaultValue={data.client.brand.about ?? ''} /></label>
@@ -167,16 +167,21 @@ export function BrandDna({ data, admin, run, busy }: Props) {
         {data.client.brand.style_ref && <button disabled={busy} onClick={() => run('Removing the style reference', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'style', remove: true }))}>Remove reference</button>}
       </div>}
       {admin && <div style={{ marginTop: 14 }}>
-        <h3>Footer icon strip</h3>
-        <div className="muted">Upload this brand's own strip of partner and product logos, about 1080 by 146 pixels. It replaces the drawn service icons above the contact bar.</div>
-        {data.client.brand.footer_strip && <div className="markbox"><img src={`/api/media/${data.client.brand.footer_strip}`} alt="Footer icon strip" /></div>}
-        <label>Choose a strip<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
-          const file = e.target.files?.[0]; if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => run('Saving the footer strip', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'strip', file: reader.result }));
-          reader.readAsDataURL(file);
-        }} /></label>
-        {data.client.brand.footer_strip && <button disabled={busy} onClick={() => run('Removing the footer strip', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'strip', remove: true }))}>Remove strip</button>}
+        <h3>Footer corner logos</h3>
+        <div className="muted">Upload partner or product logos one at a time, up to 4 in each corner, with a transparent or white background. Without logos, the corners show icons for your services.</div>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          {(['left', 'right'] as const).map((side) => { const ids: string[] = data.client.brand.corners?.[side] ?? []; return (
+            <div key={side}>
+              <div className="row">{ids.map((m) => <div key={m} className="markbox"><img src={`/api/media/${m}`} alt={`${side} corner logo`} /></div>)}</div>
+              <label>Add to {side} corner<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={busy || ids.length >= 4} onChange={(e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => run('Saving the logo', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'corner', side, file: reader.result }));
+                reader.readAsDataURL(file);
+              }} /></label>
+              {ids.length > 0 && <button disabled={busy} onClick={() => run('Clearing the corner', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'corner', side, remove: true }))}>Clear {side} corner</button>}
+            </div>); })}
+        </div>
       </div>}
       {admin && <form key={JSON.stringify(data.client.brand.contact ?? {})} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving contact details', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'contact', ...f })); }}>
         <h3>Footer on every image</h3>
