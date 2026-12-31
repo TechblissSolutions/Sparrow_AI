@@ -184,8 +184,8 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
 }
 
 /** The footer of a brand: the same on every one of its designs, built only from saved brand details, never from the post.
- *  A raised curve in the middle holds the contact details, and a slanted panel in each bottom corner holds the brand's
- *  own logos, or icons for its services when no logos have been uploaded. */
+ *  A flowing wave holds the contact details, and a large round corner on each side holds the brand's own logos,
+ *  or icons for its services when no logos have been uploaded. */
 export async function footerLayers(client: any, W: number, H: number, palette: Palette | undefined): Promise<OverlayOptions[]> {
   const u = Math.min(W, H * 0.8) / 1080;
   const dark = palette?.dark ?? '#140A1C', primary = palette?.primary ?? '#7C1FA0', accent = palette?.accent ?? '#FBB614';
@@ -198,60 +198,53 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   const tooPale = (h: string) => { const [r, g, b] = rgb(h); return 0.299 * r + 0.587 * g + 0.114 * b > 185; };
   const mark = !tooPale(accent) ? accent : !tooPale(primary) ? primary : bar;
 
-  const height = Math.round(330 * u), top = H - height;
-  const wedge = Math.round(270 * u), lip = 66 * u, rim = 6 * u;
-  const x0 = wedge - 46 * u, x1 = W - x0, rise = 246 * u, pull = (x1 - x0) * 0.2;
-  const curve = `M${x0} ${height}C${x0 + pull} ${height - rise / 0.75} ${x1 - pull} ${height - rise / 0.75} ${x1} ${height}`;
-  const side = (flip: boolean) => {
-    const x = (v: number) => (flip ? W - v : v);
-    return `<path d="M${x(0)} 0L${x(lip)} 0L${x(wedge)} ${height}L${x(0)} ${height}Z" fill="${paper}"/><path d="M${x(0)} ${rim / 2}L${x(lip)} ${rim / 2}L${x(wedge)} ${height}" fill="none" stroke="${mark}" stroke-width="${rim}" stroke-linejoin="round"/>`;
-  };
+  const height = Math.round(290 * u), top = H - height, radius = 268 * u, rim = 7 * u;
+  // The wave keeps its shape on any width; its heights follow the size of the footer.
+  const x = (v: number) => (v * W) / 1080, y = (fromBottom: number) => height - fromBottom * u;
+  const wave = `M0 ${y(175)}C${x(200)} ${y(250)} ${x(380)} ${y(120)} ${x(540)} ${y(160)}S${x(880)} ${y(260)} ${W} ${y(180)}`;
+  const corner = (cx: number) => `<circle cx="${cx}" cy="${height}" r="${radius}" fill="${paper}" stroke="${mark}" stroke-width="${rim}"/>`;
   const layers: OverlayOptions[] = [{
-    input: svg(W, height, `<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(bar, '#FFFFFF', 0.12)}"/><stop offset="1" stop-color="${bar}"/></linearGradient></defs><path d="${curve}Z" fill="url(#f)"/><path d="${curve}" fill="none" stroke="${mark}" stroke-width="${rim}"/>${side(false)}${side(true)}`),
+    input: svg(W, height, `<path d="${wave}V${height}H0Z" fill="${bar}"/><path d="${wave}" fill="none" stroke="${mark}" stroke-width="${rim}"/>${corner(0)}${corner(W)}`),
     left: 0, top,
   }];
 
-  // The corners. Items stack upwards from the bottom, and each is centred in the width the slant leaves at its height.
-  const room = (fromBottom: number) => wedge - ((wedge - lip) * fromBottom) / height;
+  // Where the items of one corner sit: distance from that side, and from the bottom.
+  const SPOTS = [[], [[100, 110]], [[75, 175], [150, 68]], [[68, 195], [66, 82], [180, 68]], [[55, 205], [152, 165], [75, 80], [182, 58]]];
   const logos: Buffer[][] = [client.corners?.left ?? [], client.corners?.right ?? []];
   const own = logos.some((l) => l.length);
   const services = own ? [] : frameServices(client);
   const half = Math.ceil(services.length / 2);
   for (const [i, items] of (own ? logos : [services.slice(0, half), services.slice(half)]).entries()) {
     const list = items.slice(0, own ? 4 : 3) as (Buffer | string)[];
-    const slot = Math.min(own ? 100 * u : 136 * u, (height - 24 * u) / Math.max(1, list.length));
     for (const [n, item] of list.entries()) {
-      // The first item sits highest.
-      const base = 12 * u + slot * (list.length - 1 - n), middle = base + slot / 2;
-      const space = room(base + slot * (own ? 0.75 : 0.45)) - 26 * u;
-      const cx = i ? W - 8 * u - space / 2 : 8 * u + space / 2;
+      const [fromSide, fromBottom] = SPOTS[list.length][n];
+      const cx = i ? W - fromSide * u : fromSide * u, cy = H - fromBottom * u;
       if (typeof item !== 'string') {
-        const logo = await sharp(item).resize({ width: Math.round(Math.max(24, Math.min(space, 130 * u))), height: Math.round(slot * 0.66), fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
-        layers.push({ input: logo.data, blend: 'multiply', left: Math.round(cx - logo.info.width / 2), top: Math.round(H - middle - logo.info.height / 2) });
+        const tall = list.length > 2 ? 52 : 64;
+        const logo = await sharp(item).resize({ width: Math.round((tall + 16) * u), height: Math.round(tall * u), fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
+        // Logo files often have a white background, which must not show as a box on the light corner.
+        layers.push({ input: logo.data, blend: 'multiply', left: Math.round(cx - logo.info.width / 2), top: Math.round(cy - logo.info.height / 2) });
         continue;
       }
-      const size = Math.round(Math.min(52 * u, slot * 0.46));
-      layers.push({ input: svg(size, size, `<g transform="scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(item)}</g>`), left: Math.round(cx - size / 2), top: Math.round(H - base - slot + 4 * u) });
-      const t = await fitted(item, 'label', 20 * u, Math.max(80 * u, space), slot - size - 6 * u, mix(dark, '#000000', 0.15));
-      layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: Math.round(H - base - slot + size + 8 * u) });
+      const size = Math.round(40 * u);
+      layers.push({ input: svg(size, size, `<g transform="scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(item)}</g>`), left: Math.round(cx - size / 2), top: Math.round(cy - 38 * u) });
+      const t = await fitted(item, 'label', 18 * u, 122 * u, 52 * u, mix(dark, '#000000', 0.15));
+      layers.push({ input: t.png, left: Math.round(cx - t.w / 2), top: Math.round(cy + 8 * u) });
     }
   }
 
-  // Contact details inside the curve: website at the top where it is narrowest, the longer lines lower down.
+  // Contact details between the two corners: website, phone, then email and address in smaller type.
   const got = Object.fromEntries(contactLine(client)) as Record<string, string>;
-  const rows = ([['web', 30, 'label'], ['phone', 30, 'label'], ['email', 24, 'body'], ['place', 20, 'body']] as const).filter(([k]) => got[k]);
-  const gap = 8 * u, badge = Math.round(28 * u), pad = Math.round(12 * u);
-  const set = await Promise.all(rows.map(async ([kind, size, face], i) => {
-    const widest = (x1 - x0) * (0.5 + 0.12 * i);
-    return { kind, t: await fitted(got[kind], face, size * u, widest - badge - pad, 48 * u) };
-  }));
+  const rows = ([['web', 30, 'label'], ['phone', 29, 'label'], ['email', 24, 'body'], ['place', 19, 'body']] as const).filter(([k]) => got[k]);
+  const badge = Math.round(28 * u), pad = Math.round(12 * u), gap = (rows.length > 3 ? 3 : 8) * u;
+  const set = await Promise.all(rows.map(async ([kind, size, face]) => ({ kind, t: await fitted(got[kind], face, size * u, Math.max(200 * u, W - 2 * radius - 30 * u) - badge - pad, 44 * u) })));
   const block = set.reduce((n, r) => n + Math.max(r.t.h, badge) + gap, -gap);
-  let y = H - Math.max(22 * u, (rise - block) * 0.32) - block;
+  let at = H - Math.max(14 * u, (148 * u - block) / 2) - block;
   for (const r of set) {
     const h = Math.max(r.t.h, badge), left = Math.round((W - badge - pad - r.t.w) / 2);
-    layers.push({ input: svg(badge, badge, `<g transform="scale(${badge / 24})" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[r.kind]}</g>`), left, top: Math.round(y + (h - badge) / 2) });
-    layers.push({ input: r.t.png, left: left + badge + pad, top: Math.round(y + (h - r.t.h) / 2) });
-    y += h + gap;
+    layers.push({ input: svg(badge, badge, `<g transform="scale(${badge / 24})" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${CONTACT_ICONS[r.kind]}</g>`), left, top: Math.round(at + (h - badge) / 2) });
+    layers.push({ input: r.t.png, left: left + badge + pad, top: Math.round(at + (h - r.t.h) / 2) });
+    at += h + gap;
   }
   return layers;
 }
