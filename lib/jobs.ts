@@ -1,7 +1,7 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
 import { lookOf } from './looks';
-import { artPrompt, type Copy, industry, outdoors } from './artwork';
+import { artPrompt, type Copy, industry, outdoors, direction } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { reviewDesign } from './review';
@@ -69,7 +69,7 @@ export async function writePost(client: any, post: any, note: string) {
 }
 
 // Greetings share one recipe: the occasion shown through the business's own world.
-const FESTIVE = 'a premium 3D festive centrepiece for this occasion, built from miniatures of this business\'s own offerings in brand colour and gold, standing in front of its own kind of place';
+const FESTIVE = 'a large, richly detailed festive centrepiece that only this business could use: the occasion\'s own symbol (for New Year a celebration of fresh beginnings without any digits, for Christmas a tree, for Diwali a diya and rangoli) constructed from its products, buildings or materials, in its own kind of place, with a festive foreground';
 
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
@@ -103,7 +103,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
     reference ? 'Feature the product in the attached photo faithfully: keep its shape, colours and labels unchanged.' : '',
     appText ? 'Never draw any logo, emblem, badge or partner mark. Do not write any contact details.' : logoNote(client.brand),
     style ? '' : `CREATIVE IDEA FOR THIS DESIGN (required, it sets how the subject is shown and changes from post to post): ${copy.festival ? FESTIVE : theme.scene}. Make it striking enough to stop someone scrolling, with one clear focal point.`,
-    style ? '' : 'FINISH: a high-end 3D advertising composite, photorealistic, crisp, one hero idea only, soft real contact shadows and generous clean space. The upper part is one smooth uncluttered backdrop (soft sky or studio gradient in a brand-friendly colour) that flows naturally into the scene. No clocks, fireworks, lanterns, paper craft, sketches, clutter or lens flare.',
+    style ? '' : `${direction(client)} No clocks, fireworks, lanterns, paper craft or sketches.`,
     !style && tone === 'light' ? 'TIME OF DAY: bright daylight or clear early morning with a pale open sky, even where the scene above says night, midnight, evening or dusk.' : '',
     fixes.length ? `FIX THESE PROBLEMS FROM THE PREVIOUS ATTEMPT: ${fixes.join('; ')}.` : '',
   ], client.brand.text_level === 'detailed', tone, !!style, guide, appText);

@@ -16,6 +16,19 @@ export function industry(client: any) {
 export const outdoors = (client: any) => /\b(plots?|land|warehous\w*|industrial|propert\w*|real estate|realty|construction|builders?|farm\w*|agri\w*|landscap\w*|resorts?|homestay|solar)\b/i.test(industry(client));
 const NATURE = 'COLOURS (required): bright, true natural daylight colours, fresh and vivid: a clear blue sky that is very pale at the top with soft white clouds, rich green grass and trees, clean white and grey buildings. The brand colour appears only as a small accent on an object. No sepia, brown, orange or copper colour cast, no sunset and no night.';
 
+/** How the hero artwork is styled for each kind of business. */
+function craft(client: any) {
+  const what = industry(client);
+  if (/\b(software|cloud|saas|cyber\w*|workspace|automation|AI|CRM|telephony|managed IT)\b/i.test(what)) return { tech: true, style: 'Connected 3D environments: glass interface panels without any writing, glowing ribbons linking real devices and objects, intelligent automation shown as motion and light.' };
+  if (/\b(laptops?|computers?|hardware|desktops?|printers?)\b/i.test(what)) return { tech: false, style: 'Premium product photography: realistic devices, carefully arranged equipment, studio lighting and tactile materials.' };
+  if (/\b(industrial|warehous\w*|factor\w*|infrastructure|manufactur\w*)\b/i.test(what)) return { tech: false, style: 'Architectural precision, realistic industrial buildings, engineering detail, dramatic perspective and a sense of scale.' };
+  if (outdoors(client)) return { tech: false, style: 'Architectural photography, premium materials, cinematic light and aspirational storytelling.' };
+  return { tech: false, style: 'Commercial advertising photography with realistic materials and considered light.' };
+}
+
+/** The standing creative direction for every design of every brand. */
+export const direction = (client: any) => `CREATIVE DIRECTION: you lead a premium advertising agency. The hero artwork is the advertisement: it must stop someone scrolling and stay impressive with all text removed. Build one original visual metaphor that joins what this business sells with the subject of the post. Compose in three layers: a FOREGROUND of relevant detail that frames the subject, a large, richly detailed HERO in the middle that dominates the canvas, and a BACKGROUND with atmosphere and depth. Every element must serve the idea. ${craft(client).style} Realistic materials and reflections, natural soft shadows, selective depth of field, a few subtle particles or bokeh, premium colour grading. Avoid empty, minimal or template layouts, flat vector art, clipart, cheap gradients, random decorations and clutter.`;
+
 export function artPrompt(client: any, brief: string, aspect: string, colours: string[], copy: Copy, extra: string[], detailed = false, tone: 'light' | 'dark' = 'dark', styled = false, guide?: Guide, appText = false) {
   const headline = clean(copy.headline, 70), subline = clean(copy.subline, 80), cta = copy.festival || !detailed ? '' : clean(copy.cta, 30);
   const points = (detailed && Array.isArray(copy.points) ? copy.points : []).map((p) => clean(p, 30)).filter(Boolean).slice(0, 3);
@@ -46,7 +59,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       ? `FINISH: premium campaign art, one clear subject, considered light, rich depth, ${tone === 'light' ? 'bright and airy' : 'deep and elegant'} with brand-colour accents. Follow the creative idea when one is given. Never a cheap stock photo or flat clip art.`
       : 'Finish like a premium agency campaign: photorealistic, cinematic golden light, real depth, an elegant large two-colour headline, a small ornament divider.',
     headline && appText
-      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Place the whole hero visual, large and centred, between 36% and 77% of the height.'} Keep the top 35% as clean, even, ${tone === 'light' ? 'pale' : 'dark'} backdrop with nothing in it, and the bottom fifth plain ground: the logo, headline and footer are added there afterwards.`
+      ? `Do not put any words, letters, numbers or lettering anywhere in the image, also not on signs, screens or documents. ${look?.list ? 'Keep the middle soft and uncluttered.' : 'Make the hero artwork large: it fills the canvas from about 28% to 86% of the height, edge to edge in its setting.'} Keep only the top 27% calm and ${tone === 'light' ? 'pale' : 'dark'}, part of the same atmosphere, for the logo and headline. Continue the scene to the bottom edge; the lowest 14% holds only foreground ground or texture, because a slim footer fades in over it.`
       : headline
       ? [
           `Typography (${language}): set this headline very large with expert type pairing, spelled exactly, once only: "${headline}"`,
@@ -59,7 +72,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
       : 'Do not put any words or lettering in the image.',
     styled ? 'The attached STYLE REFERENCE is a past post by this brand. Match its layout, typography feel, colour mood and level of finish. Do not copy its words, logo, contact details or photograph.' : '',
     ...extra,
-    'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures, laboratory apparatus, whiteboards or handwritten notes, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
+    craft(client).tech ? 'Never show brains, humanoid robots, laboratory apparatus, whiteboards or handwritten notes. Ignore any request for logos or partner marks.' : 'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures, laboratory apparatus, whiteboards or handwritten notes, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
     appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
     `Final reminder: show this idea, set in a real place from the business's industry: ${appText ? noDigits(scene) : scene}`,
