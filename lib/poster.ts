@@ -50,6 +50,10 @@ function accentOf(colour: string) {
   return l > 150 || l < 45 ? '#1d5cff' : colour;
 }
 
+const DEEP = '#060b17';
+/** A night-blue studio backdrop: a soft glow in the brand colour behind the subject. */
+const backdrop = (colour: string) => `<defs><radialGradient id="glow" cx="50%" cy="46%" r="62%"><stop offset="0" stop-color="${colour}" stop-opacity="0.55"/><stop offset="0.55" stop-color="${colour}" stop-opacity="0.12"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#glow)"/>`;
+
 function sheet(bg: string) {
   const layers: OverlayOptions[] = [];
   let lines = '';
@@ -82,11 +86,12 @@ function sheet(bg: string) {
     const drawn = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * S}" height="${H * S}" viewBox="0 0 ${W} ${H}">${grid}${lines}</svg>`);
     return sharp({ create: { width: W * S, height: H * S, channels: 3, background: bg } }).composite([{ input: drawn }, ...layers]).png().toBuffer();
   }
-  return { words, card, rect, path, line, dot, layers, finish };
+  const raw = (svg: string) => { lines += svg; };
+  return { words, card, rect, path, line, dot, raw, layers, finish };
 }
 type Sheet = ReturnType<typeof sheet>;
 
-type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string };
+type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string; second?: string };
 
 /** The signature: the person's photo (or the logo) with name and title. */
 async function signature(s: Sheet, who: Who, y: number, accent: string, dark: boolean) {
@@ -108,7 +113,7 @@ async function signature(s: Sheet, who: Who, y: number, accent: string, dark: bo
 }
 
 /** Signature bottom left and the company mark bottom right. */
-async function footer(s: Sheet, who: Who, accent: string) {
+async function footer(s: Sheet, who: Who, accent: string, dark = false) {
   const y = 1288, size = 68, px = size * S;
   const face = who.photo ?? who.logo ?? who.brand;
   if (face) {
@@ -118,8 +123,8 @@ async function footer(s: Sheet, who: Who, accent: string) {
     s.layers.push({ input: await sharp(circle).composite([{ input: pic, blend: who.photo ? 'in' : 'over', gravity: 'centre' }]).png().toBuffer(), left: 60 * S, top: (y - size / 2) * S });
   }
   const x = face ? 146 : 60;
-  await s.words(who.name, 'heavy', 28, x, y - 30, 500, INK, { height: 34 });
-  await s.words(who.site, 'body', 22, x, y + 8, 500, GREY, { height: 28 });
+  await s.words(who.name, 'heavy', 28, x, y - 30, 500, dark ? '#FFFFFF' : INK, { height: 34 });
+  await s.words(who.site, 'body', 22, x, y + 8, 500, dark ? '#8f9bb8' : GREY, { height: 28 });
   // The company mark only when a person signs, so the logo is not shown twice.
   if (who.photo && who.brand) {
     const mark = await sharp(who.brand).resize({ width: 220 * S, height: 64 * S, fit: 'inside' }).png().toBuffer();
@@ -228,43 +233,77 @@ async function headline(s: Sheet, text: string, muted: string, at = 58) {
   await s.words(light, 'heavy', 68, 60, at + used + 12, 960, '#8d897f', { height: 76 });
 }
 
-/** The map: cards down both sides, joined to a spine that feeds one shared layer. */
+/** A line icon for a part of the system, picked from its name and drawn flat so it can be laid onto a slab. */
+const ICONS: [RegExp, string][] = [
+  [/captur|enquir|lead|inbox|form|attract/i, 'M-30 -4 L-18 -28 H18 L30 -4 V24 H-30 Z M-30 -4 H-12 L-6 8 H6 L12 -4 H30'],
+  [/chat|qualif|convers|agent|support|call/i, 'M-30 -24 H30 V14 H-4 L-20 28 V14 H-30 Z M-16 -5 H-14 M-1 -5 H1 M14 -5 H16'],
+  [/follow|nurtur|email|outreach|send/i, 'M-30 -2 L32 -28 L12 28 L-2 6 Z M-2 6 L32 -28'],
+  [/secur|protect|backup|guard|access/i, 'M0 -32 L28 -20 V4 C28 20 14 28 0 34 C-14 28 -28 20 -28 4 V-20 Z M-12 0 L-2 10 L14 -10'],
+  [/report|analy|dashboard|insight|review|measure/i, 'M-30 28 H32 M-20 26 V4 M0 26 V-14 M20 26 V-30'],
+  [/workspace|team|train|collab|people|onboard/i, 'M-10 -12 a10 10 0 1 0 0.1 0 M-28 28 C-26 8 6 8 8 28 M18 -8 a8 8 0 1 0 0.1 0 M14 12 C26 10 32 18 32 28'],
+];
+const SPARK = 'M0 -32 L8 -8 L32 0 L8 8 L0 32 L-8 8 L-32 0 L-8 -8 Z';
+
+/** Text filled with a gradient, placed by its top edge. Returns the height used. */
+async function shine(s: Sheet, text: string, size: number, y: number, from: string, to: string, height: number) {
+  if (!text) return 0;
+  const used = await s.words(text, 'heavy', size, 56, y, 968, '#FFFFFF', { height });
+  const layer = s.layers.pop()!, meta = await sharp(layer.input as Buffer).metadata();
+  const fill = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${meta.width}" height="${meta.height}"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
+  s.layers.push({ ...layer, input: await sharp(fill).composite([{ input: layer.input as Buffer, blend: 'dest-in' }]).png().toBuffer() });
+  return used;
+}
+
+/** The system as a stack of glass-like slabs in three dimensions, each with its card alongside. */
 async function system(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
-  await headline(s, c.headline ?? '', d.muted ?? '');
-  const cards = d.cards!, rows = cards.length / 2, top = 268, bottom = 1048, gap = 26, h = (bottom - top - gap * (rows - 1)) / rows;
-  s.line(540, top + 20, 540, 1090, accent, 5);
+  const warm = /^#[0-9a-f]{6}$/i.test(who.second ?? '') ? who.second! : '#ffb020';
+  s.raw(backdrop(accent));
+  const used = await s.words(clean(c.headline, 60), 'heavy', 74, 56, 52, 968, '#FFFFFF', { height: 100 });
+  await shine(s, clean(d.muted, 30), 74, 52 + used + 14, warm, '#fff1cf', 90);
+
+  const cards = d.cards!, n = cards.length, top = 318, step = 660 / Math.max(1, n - 1), W2 = 152, H2 = 62, T = 24;
+  // A beam of light runs down the middle and joins the layers.
+  s.raw(`<defs><linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${warm}" stop-opacity="0"/><stop offset="0.5" stop-color="${warm}" stop-opacity="0.55"/><stop offset="1" stop-color="${warm}" stop-opacity="0.9"/></linearGradient></defs><rect x="500" y="${top - 70}" width="80" height="${1110 - top + 70}" fill="url(#beam)" opacity="0.28"/><rect x="537" y="${top - 70}" width="6" height="${1110 - top + 70}" fill="url(#beam)"/>`);
+  // Drawn from the bottom up, so each slab sits over the one below it.
+  for (let i = n - 1; i >= 0; i--) {
+    const y = top + i * step, k = 1 - (i / Math.max(1, n - 1)) * 0.45, id = `t${i}`;
+    const icon = ICONS.find(([re]) => re.test(cards[i].title ?? ''))?.[1] ?? SPARK;
+    s.raw(`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${tint(accent, k * 0.55)}"/><stop offset="1" stop-color="${tint(accent, Math.min(1, k + 0.1))}"/></linearGradient></defs>`
+      + `<ellipse cx="540" cy="${y + T + 34}" rx="${W2 * 0.85}" ry="${H2 * 0.5}" fill="#000" opacity="0.3"/>`
+      + `<path d="M${540 - W2} ${y} L540 ${y + H2} V${y + H2 + T} L${540 - W2} ${y + T} Z" fill="${accent}"/><path d="M${540 - W2} ${y} L540 ${y + H2} V${y + H2 + T} L${540 - W2} ${y + T} Z" fill="#000" opacity="0.28"/>`
+      + `<path d="M${540 + W2} ${y} L540 ${y + H2} V${y + H2 + T} L${540 + W2} ${y + T} Z" fill="${accent}"/><path d="M${540 + W2} ${y} L540 ${y + H2} V${y + H2 + T} L${540 + W2} ${y + T} Z" fill="#000" opacity="0.52"/>`
+      + `<path d="M540 ${y - H2} L${540 + W2} ${y} L540 ${y + H2} L${540 - W2} ${y} Z" fill="url(#${id})"/>`
+      + `<path d="M${540 - W2} ${y} L540 ${y + H2} L${540 + W2} ${y}" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="2"/>`
+      + `<g transform="matrix(0.866,0.433,-0.866,0.433,540,${y})"><path d="${icon}" transform="scale(1.02)" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`);
+  }
   for (const [i, card] of cards.entries()) {
-    const right = i % 2, x = right ? 590 : 60, y = top + Math.floor(i / 2) * (h + gap), mid = y + h / 2;
-    s.line(right ? 540 : 490, mid, right ? 590 : 540, mid, '#b9b4a8', 3);
-    s.dot(540, mid, 9, accent);
-    s.card(x, y, 430, h);
-    s.rect(x, y + 20, 7, 34, accent, 3);
-    await s.words(card.title!, 'heavy', 29, x + 28, y + 18, card.tag ? 250 : 380, INK, { height: 38 });
-    if (card.tag) await s.words(card.tag, 'body', 20, x + 285, y + 26, 125, GREY, { height: 26, align: 'centre' });
-    s.line(x + 24, y + 72, x + 406, y + 72, EDGE, 2);
-    const list = card.rows!, row = Math.min(62, (h - 90) / list.length);
-    for (const [j, label] of list.entries()) {
-      const ry = y + 82 + j * row;
-      s.rect(x + 28, ry + row / 2 - 8, 16, 16, tint(accent, 1 - j * 0.2), 4);
-      await s.words(label, 'body', 24, x + 62, ry, 344, INK, { height: row, middle: true });
-    }
+    const right = i % 2, y = top + i * step, x = right ? 728 : 40, w = 312, h = 196, cy = y - 70;
+    const edge = right ? 540 + W2 : 540 - W2, near = right ? x : x + w;
+    s.raw(`<path d="M${edge} ${y} L${(edge + near) / 2} ${y} L${near} ${cy + 36}" fill="none" stroke="${warm}" stroke-width="2.5"/><circle cx="${edge}" cy="${y}" r="7" fill="${warm}"/><circle cx="${edge}" cy="${y}" r="14" fill="${warm}" opacity="0.25"/>`);
+    s.raw(`<rect x="${x}" y="${cy + 10}" width="${w}" height="${h}" rx="18" fill="#000" opacity="0.3"/><rect x="${x}" y="${cy}" width="${w}" height="${h}" rx="18" fill="#101a33" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/><rect x="${x + 22}" y="${cy}" width="54" height="4" fill="${warm}"/>`);
+    await s.words(`0${i + 1}`, 'heavy', 20, x + 22, cy + 22, 60, warm, { height: 26 });
+    if (card.tag) await s.words(card.tag, 'body', 18, x + w - 132, cy + 22, 110, '#7f8cab', { height: 24, align: 'centre' });
+    await s.words(card.title!, 'heavy', 29, x + 22, cy + 52, w - 44, '#FFFFFF', { height: 38 });
+    for (const [j, label] of card.rows!.slice(0, 3).entries()) await s.words(label, 'body', 22, x + 22, cy + 98 + j * 30, w - 40, '#b9c4de', { height: 28 });
   }
+
   const layer = d.layer!, steps = layer.steps ?? [];
-  s.card(60, 1090, 960, 134);
-  await s.words(layer.title ?? '', 'heavy', 27, 90, 1104, 640, INK, { height: 34 });
-  // The logos the brand already shows in its footer, so only tools it has chosen appear.
-  for (const [i, mark] of (who.marks ?? []).slice(0, 6).entries()) {
-    const icon = await sharp(mark).resize(30 * S, 30 * S, { fit: 'inside' }).png().toBuffer();
-    s.layers.push({ input: icon, left: (984 - i * 44 - 30) * S, top: 1105 * S });
+  s.raw(`<rect x="40" y="1110" width="1000" height="122" rx="20" fill="#101a33" stroke="#fff" stroke-opacity="0.16" stroke-width="1.5"/>`);
+  await s.words(layer.title ?? '', 'heavy', 25, 68, 1126, 620, '#FFFFFF', { height: 32 });
+  const marks = (who.marks ?? []).slice(0, 6);
+  for (const [i, mark] of marks.entries()) {
+    const x = 1012 - (marks.length - i) * 48;
+    s.raw(`<circle cx="${x + 20}" cy="1140" r="21" fill="#fff"/>`);
+    s.layers.push({ input: await sharp(mark).resize(28 * S, 28 * S, { fit: 'inside' }).png().toBuffer(), left: (x + 6) * S, top: 1126 * S });
   }
-  const w = steps.length ? (900 - 18 * (steps.length - 1)) / steps.length : 0;
-  for (const [i, step] of steps.entries()) {
-    const x = 90 + i * (w + 18), last = i === steps.length - 1;
-    s.rect(x, 1154, w, 50, last ? accent : PAPER, 10);
-    if (i) s.line(x - 14, 1179, x - 4, 1179, accent, 4);
-    await s.words(step, 'body', 22, x + 6, 1154, w - 12, last ? '#FFFFFF' : INK, { ...mid, height: 50 });
+  const w = steps.length ? (944 - 22 * (steps.length - 1)) / steps.length : 0;
+  for (const [i, label] of steps.entries()) {
+    const x = 68 + i * (w + 22), last = i === steps.length - 1;
+    s.raw(`<rect x="${x}" y="1170" width="${w}" height="46" rx="23" fill="${last ? warm : '#1c2a4d'}"/>`);
+    if (i) s.raw(`<path d="M${x - 15} 1186 l7 7 l-7 7" fill="none" stroke="${warm}" stroke-width="3" stroke-linecap="round"/>`);
+    await s.words(label, 'body', 21, x + 8, 1170, w - 16, last ? DEEP : '#FFFFFF', { ...mid, height: 46 });
   }
-  await footer(s, who, accent);
+  await footer(s, who, accent, true);
 }
 
 async function sketch(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
@@ -277,7 +316,7 @@ async function sketch(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
 /** One finished post at the asked shape. The layout is 4:5; other shapes centre it on the same background. */
 export async function drawPoster(look: string, copy: Copy, who: Who, colour: string, aspect: string) {
   const accent = accentOf(colour), found = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined, d = found;
-  const dark = look === 'hottake', bg = dark ? NIGHT : PAPER;
+  const dark = look === 'hottake', bg = dark ? NIGHT : d?.type === 'system' ? DEEP : PAPER;
   const s = sheet(bg);
   if (dark) await hottake(s, copy, who, accent);
   else if (d?.type === 'system') await system(s, copy, who, accent, d);

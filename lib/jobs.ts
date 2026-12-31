@@ -88,7 +88,7 @@ async function signer(client: any) {
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
   if (lookOf(copy.look)?.text) {
-    const data = await drawPoster(copy.look!, copy, await signer(client), guide.palette?.primary ?? '', aspect);
+    const data = await drawPoster(copy.look!, copy, { ...(await signer(client)), second: guide.palette?.accent }, guide.palette?.primary ?? '', aspect);
     const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, 'image/jpeg', ${data}) returning id`;
     return m.id as string;
   }
