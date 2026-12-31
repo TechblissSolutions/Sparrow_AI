@@ -154,6 +154,18 @@ export function BrandDna({ data, admin, run, busy }: Props) {
         }} /></label>
         {data.client.brand.style_ref && <button disabled={busy} onClick={() => run('Removing the style reference', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'style', remove: true }))}>Remove reference</button>}
       </div>}
+      {admin && <div style={{ marginTop: 14 }}>
+        <h3>Footer icon strip</h3>
+        <div className="muted">Upload this brand's own strip of partner and product logos, about 1080 by 146 pixels. It replaces the drawn service icons above the contact bar.</div>
+        {data.client.brand.footer_strip && <div className="markbox"><img src={`/api/media/${data.client.brand.footer_strip}`} alt="Footer icon strip" /></div>}
+        <label>Choose a strip<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => {
+          const file = e.target.files?.[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => run('Saving the footer strip', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'strip', file: reader.result }));
+          reader.readAsDataURL(file);
+        }} /></label>
+        {data.client.brand.footer_strip && <button disabled={busy} onClick={() => run('Removing the footer strip', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'strip', remove: true }))}>Remove strip</button>}
+      </div>}
       {admin && <form key={JSON.stringify(data.client.brand.contact ?? {})} style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Saving contact details', () => api(`clients/${data.client.id}/marks`, 'POST', { kind: 'contact', ...f })); }}>
         <h3>Footer on every image</h3>
         <div className="muted">Phone and email are read from your website once. Check them; what you type here is kept.</div>

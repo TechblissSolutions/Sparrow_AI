@@ -147,7 +147,7 @@ export async function frameLayers(client: any, copy: Copy, detailed: boolean, W:
   }
   if (rows.length) {
     // The list is printed by code on solid cards, so every word is exact and readable on any picture.
-    const floor = H - Math.round((frameServices(client).length ? 310 : 160) * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
+    const floor = H - Math.round((client.strip || frameServices(client).length ? 310 : 160) * u), gap = Math.round(16 * u), cardW = Math.round(W * 0.84), left = centre(cardW);
     const rowH = Math.min(Math.round((list === 'versus' ? 190 : 104) * u), Math.floor((floor - y - gap * (rows.length - 1)) / rows.length));
     for (const [i, row] of rows.entries()) {
       const wrong = list === 'versus' && i === 0, badge = Math.round(Math.min(rowH * 0.62, 62 * u)), pad = Math.round(24 * u);
@@ -182,20 +182,23 @@ export async function footerLayers(client: any, W: number, H: number, palette: P
   const mark = !tooPale(accent) ? accent : !tooPale(primary) ? primary : bar;
   const layers: OverlayOptions[] = [];
   const services = frameServices(client);
-  const bandH = services.length ? Math.round(148 * u) : 0, ruleH = Math.round(6 * u), barH = Math.round(118 * u);
+  // An uploaded strip replaces the drawn icons.
+  const own = client.strip ? await sharp(client.strip).resize({ width: W }).png().toBuffer({ resolveWithObject: true }) : null;
+  const bandH = own ? own.info.height : services.length ? Math.round(148 * u) : 0, ruleH = Math.round(6 * u), barH = Math.round(118 * u);
   const height = bandH + ruleH + barH, top = H - height, barTop = bandH + ruleH;
 
   const cell = (W * 0.96) / Math.max(1, services.length), x0 = W * 0.02, size = Math.round(46 * u);
-  const strip = services.map((s, i) => {
+  const strip = (own ? [] : services).map((s, i) => {
     const cx = x0 + cell * (i + 0.5);
     const line = i ? `<rect x="${x0 + cell * i - u}" y="${30 * u}" width="${2 * u}" height="${86 * u}" fill="${dark}" fill-opacity="0.16"/>` : '';
     return `${line}<g transform="translate(${cx - size / 2},${26 * u}) scale(${size / 24})" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon(s)}</g>`;
   }).join('');
   layers.push({
-    input: svg(W, height, `<defs><linearGradient id="f"><stop offset="0" stop-color="${bar}"/><stop offset="0.5" stop-color="${mix(bar, '#FFFFFF', 0.09)}"/><stop offset="1" stop-color="${bar}"/></linearGradient></defs>${services.length ? `<rect width="${W}" height="${bandH}" fill="${paper}"/>${strip}` : ''}<rect y="${bandH}" width="${W}" height="${ruleH}" fill="${mark}"/><rect y="${barTop}" width="${W}" height="${barH}" fill="url(#f)"/>`),
+    input: svg(W, height, `<defs><linearGradient id="f"><stop offset="0" stop-color="${bar}"/><stop offset="0.5" stop-color="${mix(bar, '#FFFFFF', 0.09)}"/><stop offset="1" stop-color="${bar}"/></linearGradient></defs>${!own && services.length ? `<rect width="${W}" height="${bandH}" fill="${paper}"/>${strip}` : ''}<rect y="${bandH}" width="${W}" height="${ruleH}" fill="${mark}"/><rect y="${barTop}" width="${W}" height="${barH}" fill="url(#f)"/>`),
     left: 0, top,
   });
-  for (const [i, s] of services.entries()) {
+  if (own) layers.push({ input: own.data, left: 0, top });
+  for (const [i, s] of (own ? [] : services).entries()) {
     const t = await fitted(s, 'label', 23 * u, cell * 0.9, 56 * u, mix(dark, '#000000', 0.15));
     layers.push({ input: t.png, left: Math.round(x0 + cell * (i + 0.5) - t.w / 2), top: top + Math.round(92 * u) });
   }

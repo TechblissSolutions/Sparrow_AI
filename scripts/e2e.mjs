@@ -270,6 +270,16 @@ await diy(`clients/${d}/marks`, 'POST', { kind: 'style', file: `data:image/png;b
 await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
 const parts = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('You are an award-winning')).at(-1).body.contents[0].parts;
 assert.ok(parts.some((p) => p.text === 'STYLE REFERENCE:') && parts.at(-1).inlineData); ok('style reference is sent to the image model');
+const own = await sharp({ create: { width: 1080, height: 146, channels: 3, background: '#00ff00' } }).png().toBuffer();
+await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', file: `data:image/png;base64,${white.toString('base64')}` }, 400);
+await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', file: `data:image/png;base64,${own.toString('base64')}` });
+const withStrip = await diy(`creatives/${fid}/image`, 'POST', { aspect: '4:5' });
+const strip = await sharp(Buffer.from(await (await fetch(`${APP}/api/media/${withStrip.media_id}`)).arrayBuffer())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+const sy = strip.info.height - Math.round(strip.info.width * (124 + 70) / 1080), sx = 3;
+const green = [...strip.data.subarray((sy * strip.info.width + sx) * 3, (sy * strip.info.width + sx) * 3 + 3)];
+assert.ok(green[1] > 220 && green[0] < 40 && green[2] < 40, `own strip ${green}`);
+await diy(`clients/${d}/marks`, 'POST', { kind: 'strip', remove: true });
+ok("a brand's own footer strip is printed above the contact bar");
 for (const kind of ['linkedin', 'reel', 'whatsapp']) assert.equal((await diy(`clients/${d}/creatives`, 'POST', { kind, brief: 'x' })).ids.length, 3);
 const asked = calls.filter((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.startsWith('Create '));
 assert.ok(asked.some((c) => c.body.contents[0].parts[0].text.includes('LinkedIn: "primary_text"')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('Scene') || c.body.contents[0].parts[0].text.includes('scenes')) && asked.some((c) => c.body.contents[0].parts[0].text.includes('WhatsApp')));
