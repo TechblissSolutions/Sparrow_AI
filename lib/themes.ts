@@ -11,11 +11,14 @@ const IDEAS: { id: string; serif?: boolean; scene: string }[] = [
   { id: 'device', scene: 'a modern smartphone, held or standing, with the offering rising out of its blank glowing screen into three dimensions' },
 ];
 export const THEMES = IDEAS.map((i) => i.id);
+/** Greetings use the same hero composites, one per option. The phone is left out: it reads as a sales post. */
+export const greetingIdea = (n: number) => IDEAS.filter((i) => i.id !== 'device')[n % (IDEAS.length - 1)].scene;
 
 /** The next idea after the last one used. Light and dark take turns when the brand's logo can be read on both. */
-export function nextTheme(last: unknown, tones: Tone[]): Theme {
+export function nextTheme(last: unknown, tones: Tone[], variant?: number): Theme {
   const [id = '', was] = String(last ?? '').split(':');
-  const idea = IDEAS[(THEMES.indexOf(id) + 1) % IDEAS.length];
+  // Designs made side by side all see the same last idea, so each one's own number decides when it is known.
+  const idea = IDEAS[(variant ?? THEMES.indexOf(id) + 1) % IDEAS.length];
   const tone = tones.length > 1 ? (was === 'light' ? 'dark' : 'light') : tones[0];
   return { id: idea.id, serif: idea.serif, tone, scene: idea.scene };
 }

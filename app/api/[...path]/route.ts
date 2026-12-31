@@ -398,8 +398,10 @@ const routes: [string, RegExp, Handler][] = [
       c.brand = { ...c.brand, ...choice };
     }
     const report = { issues: [] as string[] };
-    const mediaId = await charge(c, 'image', 'Studio image', () => createImage(c, row.content.image_prompt, aspect, reference, row.kind === 'email' ? {} : row.content, report));
-    await db()`update creatives set media_id = ${mediaId}, content = ${db().json({ ...row.content, aspect, issues: report.issues })} where id = ${id}`;
+    // The three options have neighbouring ids, so each gets its own idea; a redraw moves on by three.
+    const tries = Number(row.content.tries) || 0, variant = Number(row.id) + 3 * tries;
+    const mediaId = await charge(c, 'image', 'Studio image', () => createImage(c, row.content.image_prompt, aspect, reference, row.kind === 'email' ? {} : { ...row.content, variant }, report));
+    await db()`update creatives set media_id = ${mediaId}, content = ${db().json({ ...row.content, aspect, issues: report.issues, tries: tries + 1 })} where id = ${id}`;
     return { media_id: mediaId };
   }],
   ['DELETE', /^creatives\/(\d+)$/, async ({ user, ids: [id] }) => {
