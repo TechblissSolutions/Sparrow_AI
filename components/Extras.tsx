@@ -326,7 +326,7 @@ function CreativeCard({ c, data, allowed, run, busy, redo, working }: { c: any; 
         {allowed && <button disabled={busy} onClick={redo}>New image</button>}
         {allowed && <button disabled={busy} onClick={async () => await ask('Delete this design?', { ok: 'Delete', danger: true }) && run('Deleting', () => api(`creatives/${c.id}`, 'DELETE'))}>Delete</button>}
       </div>
-      {c.media_id && c.kind !== 'email' && <Reel media={c.media_id} name={`reel-${c.id}`} />}
+      {c.media_id && c.kind !== 'email' && <Reel media={c.media_id} name={`reel-${c.id}`} copy={x} brand={{ name: data.client.name, site: data.client.website, logo: data.client.brand.favicon || data.client.brand.logo }} />}
       {allowed && c.kind !== 'email' && accounts.length > 0 && (
         <form className="row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); const f = fields(e.currentTarget); run('Adding to the calendar', () => api(`creatives/${c.id}/calendar`, 'POST', f)); }}>
           <select name="account_id" aria-label="Account">{accounts.map((a: any) => <option key={a.id} value={a.id}>{a.platform}: {a.name}</option>)}</select>

@@ -238,7 +238,7 @@ function Post({ post, data, admin, run, busy, close }: Props & { post: any; clos
       {post.external_url && <p><a href={post.external_url} target="_blank" rel="noreferrer">Open the post preview</a></p>}
 
       <div className="versions" style={{ marginTop: 12 }}>
-        {versions.map((v: any) => <Version key={v.id} v={v} post={post} admin={admin} run={run} busy={busy} locked={locked} />)}
+        {versions.map((v: any) => <Version key={v.id} v={v} client={data.client} post={post} admin={admin} run={run} busy={busy} locked={locked} />)}
       </div>
       {!versions.length && <p className="muted">Versions are not written yet.</p>}
 
@@ -269,7 +269,7 @@ function Post({ post, data, admin, run, busy, close }: Props & { post: any; clos
   );
 }
 
-function Version({ v, post, admin, run, busy, locked }: { v: any; post: any; admin: boolean; run: Run; busy: boolean; locked: boolean }) {
+function Version({ v, client, post, admin, run, busy, locked }: { v: any; client: any; post: any; admin: boolean; run: Run; busy: boolean; locked: boolean }) {
   const [edit, setEdit] = useState(false);
   const chosen = post.selected_version_id === v.id;
   const c = v.content;
@@ -277,7 +277,7 @@ function Version({ v, post, admin, run, busy, locked }: { v: any; post: any; adm
     <article className={`version${chosen ? ' chosen' : ''}`}>
       <div className="row between"><h3>{v.label}</h3>{chosen && <span className="tag approved">Selected</span>}</div>
       {v.media_id && <button type="button" className="zoomable" title="View full size" onClick={() => view(`/api/media/${v.media_id}`, c.title ?? 'Design', `design-${v.id}.png`)}><img src={`/api/media/${v.media_id}`} alt={c.image_prompt} /></button>}
-      {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} />}
+      {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} copy={c} brand={{ name: client.name, site: client.website, logo: client.brand.favicon || client.brand.logo }} />}
       {edit ? (
         <form onSubmit={(e) => { e.preventDefault(); const f = field(e.currentTarget); run('Saving', async () => { await api(`versions/${v.id}`, 'PATCH', f); setEdit(false); }); }}>
           {post.channel === 'blog' && <input name="title" defaultValue={c.title} aria-label="Title" />}
