@@ -332,3 +332,5 @@ button.glow:not(:disabled):hover { border-color:#fff; box-shadow:0 0 0 4px rgba(
 .look-photo .mini { background:radial-gradient(circle at 38% 40%,#F6D9B8 0 17px,transparent 18px),radial-gradient(ellipse at 38% 108%,#5B3A70 0 58px,transparent 59px),linear-gradient(120deg,#9FB4C8,#E7D6C4); }
 .look-question .mini { align-items:center; background:linear-gradient(115deg,#111A45 0 62%,#2F56C8 62%); }
 .look-question .mini::before { content:'?'; color:#FBB614; font:800 64px/1 var(--head); }
+
+.top a.btn { background:transparent; color:#F8FAFC; border-color:rgba(214,65,122,.45); text-decoration:none; }
