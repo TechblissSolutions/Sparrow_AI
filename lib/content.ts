@@ -45,6 +45,10 @@ function brandBlocks(client: any, reading?: Reading) {
   const { voice, do: yes, dont } = client.dna ?? {};
   return [block('who is speaking', { company_name: company_name ?? client.name, audience, tone, market }), block('brand voice', { voice, do: yes, dont })].join('\n');
 }
+/** A technology brand's LinkedIn is its leader talking about growth, not an engineer talking about infrastructure. */
+const CXO = `WHO IS WRITING (this overrides the brand voice, the service list and anything above that sounds technical): the CXO of an AI business growth agency, writing his own LinkedIn post to founders and business owners. He talks about what they care about: enquiries that go cold, slow follow-up, sales time, repeat customers, margins, hiring and decisions, and how AI changes each. Confident, plain, opinionated, first person. Never write about servers, uptime, cloud infrastructure, endpoint security, SIP trunks, telemetry, migrations or product licences unless the brief asks for them. Never invent a client, story or result.`;
+const cxoBlock = (client: any) => block('who is speaking', { company_name: client.profile?.company_name ?? client.name, kind_of_company: 'AI business growth agency', audience: client.profile?.audience, market: client.profile?.market });
+
 /** What people are saying about the topic right now, so hooks sound current. */
 async function talkOfTheDay(reading?: Reading) {
   if (!reading || reading.goal === 'greeting') return '';
@@ -119,12 +123,13 @@ const HONEST = 'Never invent numbers, percentages, money amounts, time spans, re
 
 export async function writeVersions(client: any, post: any, account: any, trends: unknown, note: string) {
   const { reading, rules } = await readBrief(client, [post.topic, post.angle, note].filter(Boolean).join('\n'));
+  const cxo = post.channel === 'linkedin' && craft(client).tech && account?.owner_type !== 'employee' && reading?.goal !== 'greeting';
   const out = await askJson<{ versions: Draft[] }>(`Write 3 clearly different versions of one ${post.channel} post (for example: insight-led, story or scenario-led, direct offer).
 Return {"versions":[{"label","title","headline","subline","support","body","hashtags":[],"cta","image_prompt"}]}.
 "headline" is the text set on the artwork: at most 6 everyday words, punchy and true, no jargon. "subline" is at most 12 words and "support" is one sentence of at most 12 words, both set under the headline. "cta" is at most 4 words.
 ${rules}
 ${CHANNEL_RULES[post.channel] ?? ''}
-${account ? VOICE_BY_OWNER[account.owner_type] : ''}
+${cxo ? CXO : account ? VOICE_BY_OWNER[account.owner_type] : ''}
 ${personaLine(account, client)}
 Topic: ${post.topic}
 Angle: ${post.angle}
@@ -132,7 +137,7 @@ Keywords: ${post.keywords.join(', ')}
 ${ART}
 Never name a real creator or quote one.
 ${HONEST}
-${brandBlocks(client, reading)}
+${cxo ? cxoBlock(client) : brandBlocks(client, reading)}
 ${block('writing voice', account?.voice ?? {})}
 ${block('sample of past posts', (account?.past_posts ?? []).slice(0, 5))}
 ${block('current headlines', trends)}
@@ -217,7 +222,8 @@ export async function makeCreatives(client: any, kind: 'ad' | 'social' | 'email'
   const infographic = kind === 'social' && channel === 'linkedin' && craft(client).tech;
   const mix = infographic ? ['map', 'sketch', 'statement'] : count >= 2 ? ['steps', 'poster', 'photo'] : ['poster', 'photo', 'checklist'];
   const looks = festival || kind === 'email' || channel === 'reel' ? [] : lookOf(chosen) ? [chosen, chosen, chosen] : mix;
-  const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : lookOf(id)!.copy}${count >= 2 && id === 'sketch' ? ` Use type "stairs" with exactly ${count} labels.` : ''}`).join('\n');
+  const cxo = kind === 'social' && channel === 'linkedin' && !festival && craft(client).tech;
+  const styles = looks.map((id, i) => `Item ${i + 1} is a "${lookOf(id)!.name}" post. ${count >= 2 && lookOf(id)!.list ? '"points" follows the list rule below.' : cxo && id === 'map' ? lookOf(id)!.copy.replace('using only tools and services the business works with', 'in the words a business owner uses (for example capture enquiries, qualify, follow up, book meetings, win back, report)') : lookOf(id)!.copy}${count >= 2 && id === 'sketch' ? ` Use type "stairs" with exactly ${count} labels.` : ''}`).join('\n');
   const listRule = count >= 2 ? `THE BRIEF ASKS FOR ${count}. For an item that carries a list on its artwork, "points" is exactly ${count} items of at most 8 words each, and the headline says ${count}.
 Every "primary_text" is laid out like this: one bold opening line; a blank line; the ${count} numbered 1. to ${count}., each on its own line followed by one short line on why it matters; a blank line; one question that is easy to answer in a comment. Never write labels such as "Hook 1:".
 A hook is an opening line a business owner cannot scroll past (a costly habit, a sharp opinion or an uncomfortable question about the reader\'s own day), not a task such as "Use AI to qualify leads". Never use the words "leverage", "deploy", "integrate", "analytics-driven" or "scale with".` : '';
@@ -233,14 +239,14 @@ ${channelNote}
 ${ART}
 ${occasion}
 Write like a sharp person talking to a business owner: short everyday words, no jargon such as "pipeline", "lifecycle", "behavioral" or "contextualized". A style asked for in the brief comes first. Make the first line one a reader stops for: specific, concrete and a little bold, never a generic opener. The headline is at most 8 words.
-${styles}${signed ? '\n' + founder : ''}
+${styles}${signed ? '\n' + founder : ''}${cxo ? '\n' + CXO : ''}
 ${growth}${styles ? '\nThese "points" rules replace the earlier one. Points are practical advice, never invented statistics or claims about the business, and never repeat the brief\'s own wording or name the platform or format.' : ''}
 ${listRule}
 ${HONEST}
 ${current}
 Write "headline", "subline", "support", "points", "cta", "primary_text", "subject", "preheader" and "paragraphs" in ${language}${language === 'Hinglish' ? ' (Hindi in Roman letters mixed with English)' : ''}. Keep "label" and "image_prompt" in English. This overrides any other language setting.
 ${rules || block('brief', 'Promote the main offer')}
-${brandBlocks(client, about)}`;
+${cxo ? cxoBlock(client) : brandBlocks(client, about)}`;
   let out = await askJson<{ items: Creative[] }>(prompt, 0.8, true, 'gemini');
   // A list of the wrong length or a made-up figure is checked and asked for once more.
   const source = `${brief}\n${brandBlocks(client, about)}`;

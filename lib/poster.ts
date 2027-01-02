@@ -51,10 +51,16 @@ function accentOf(colour: string) {
 }
 
 const DEEP = '#060b17';
+export type Theme = { primary: string; warm: string; tagline: string };
+const blend = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(b.slice(i, i + 2), 16) * (1 - k) + parseInt(a.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 /** A night-blue studio backdrop: a soft glow in the brand colour behind the subject. */
 const backdrop = (colour: string) => `<defs><radialGradient id="glow" cx="50%" cy="46%" r="62%"><stop offset="0" stop-color="${colour}" stop-opacity="0.55"/><stop offset="0.55" stop-color="${colour}" stop-opacity="0.12"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#glow)"/>`;
 
-function sheet(bg: string) {
+const NIGHT_INK: Record<string, string> = { [INK]: '#ffffff', [GREY]: '#9fb0d0', '#8d897f': '#9fb0d0', '#fff': '#101b33', [EDGE]: '#243558', '#f1f2f5': '#14203c', '#fdebec': '#2d1724' };
+
+/** An empty background is left transparent, to be laid on the brand frame. */
+function sheet(bg: string, theme?: Theme) {
+  const ink = (c: string) => (theme ? NIGHT_INK[c] ?? c : c);
   const layers: OverlayOptions[] = [];
   let lines = '';
   /** Words placed by their top edge. They shrink until they fit the box. Returns the height used. */
@@ -62,7 +68,7 @@ function sheet(bg: string) {
     if (!value) return 0;
     const f = FACES[/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014\u20B9\u00D7]*$/.test(value) ? face : 'other'];
     const draw = async (s: number) => {
-      const png = await sharp({ text: { text: `<span foreground="${colour}">${esc(value)}</span>`, font: `${f.family} ${Math.round(s * S)}`, fontfile: f.file, width: Math.round(width * S), align: o.align ?? 'left', rgba: true } }).png().toBuffer();
+      const png = await sharp({ text: { text: `<span foreground="${ink(colour)}">${esc(value)}</span>`, font: `${f.family} ${Math.round(s * S)}`, fontfile: f.file, width: Math.round(width * S), align: o.align ?? 'left', rgba: true } }).png().toBuffer();
       const m = await sharp(png).metadata();
       return { png, w: (m.width ?? 1) / S, h: (m.height ?? 1) / S };
     };
@@ -73,28 +79,32 @@ function sheet(bg: string) {
     layers.push({ input: t.png, left: Math.max(0, Math.round(left * S)), top: Math.max(0, Math.round(top * S)) });
     return t.h;
   }
-  const rect = (x: number, y: number, w: number, h: number, fill: string, r = 24) => { lines += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`; };
+  const rect = (x: number, y: number, w: number, h: number, fill: string, r = 24) => { lines += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${ink(fill)}"/>`; };
   /** A white card with a thin edge and a soft shadow. */
   const card = (x: number, y: number, w: number, h: number, r = 14) => {
-    lines += `<rect x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity="0.05"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#fff" stroke="${EDGE}" stroke-width="1.5"/>`;
+    lines += `<rect x="${x}" y="${y + 7}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity="0.05"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${ink('#fff')}" stroke="${ink(EDGE)}" stroke-width="1.5"/>`;
   };
-  const path = (d: string, fill: string) => { lines += `<path d="${d}" fill="${fill}"/>`; };
-  const line = (x1: number, y1: number, x2: number, y2: number, colour = INK, width = 6) => { lines += `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`; };
-  const dot = (x: number, y: number, r: number, colour: string) => { lines += `<circle cx="${x}" cy="${y}" r="${r}" fill="${colour}"/>`; };
+  const path = (d: string, fill: string) => { lines += `<path d="${d}" fill="${ink(fill)}"/>`; };
+  const line = (x1: number, y1: number, x2: number, y2: number, colour = INK, width = 6) => { lines += `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${ink(colour)}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`; };
+  const dot = (x: number, y: number, r: number, colour: string) => { lines += `<circle cx="${x}" cy="${y}" r="${r}" fill="${ink(colour)}"/>`; };
   async function finish() {
     const grid = bg === PAPER ? `<pattern id="g" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#e9e6df" stroke-width="1.5"/></pattern><rect width="${W}" height="${H}" fill="url(#g)"/>` : '';
     const drawn = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * S}" height="${H * S}" viewBox="0 0 ${W} ${H}">${grid}${lines}</svg>`);
-    return sharp({ create: { width: W * S, height: H * S, channels: 3, background: bg } }).composite([{ input: drawn }, ...layers]).png().toBuffer();
+    return sharp({ create: { width: W * S, height: H * S, channels: bg ? 3 : 4, background: bg || { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: drawn }, ...layers]).png().toBuffer();
   }
   const raw = (svg: string) => { lines += svg; };
-  return { words, card, rect, path, line, dot, raw, layers, finish };
+  /** A lighter step of a brand colour: towards white on paper, towards the night on a dark page. */
+  const shade = (hex: string, k: number) => (theme ? blend(hex, DEEP, k) : tint(hex, k));
+  return { words, card, rect, path, line, dot, raw, layers, finish, shade, theme };
 }
 type Sheet = ReturnType<typeof sheet>;
 
-type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string; second?: string };
+type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string; second?: string; company?: string; theme?: Theme };
 
 /** The signature: the person's photo (or the logo) with name and title. */
 async function signature(s: Sheet, who: Who, y: number, accent: string, dark: boolean) {
+  // On a framed post the logo and name are already across the top.
+  if (s.theme && !who.photo) return;
   const size = 104, px = size * S;
   const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${px / 2}" fill="#fff"/></svg>`);
   const at = { left: LEFT * S, top: Math.round((y - size / 2) * S) };
@@ -115,6 +125,10 @@ async function signature(s: Sheet, who: Who, y: number, accent: string, dark: bo
 /** Signature bottom left and the company mark bottom right. */
 async function footer(s: Sheet, who: Who, accent: string, dark = false) {
   const y = 1288, size = 68, px = size * S;
+  if (s.theme && !who.photo) {
+    await s.words(who.site, 'body', 28, 60, y - 18, 960, s.theme.warm, { align: 'centre', height: 40 });
+    return;
+  }
   const face = who.photo ?? who.logo ?? who.brand;
   if (face) {
     const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${px / 2}" fill="#fff"/></svg>`);
@@ -137,11 +151,11 @@ async function statement(s: Sheet, c: Copy, who: Who, accent: string) {
   await footer(s, who, accent);
   let y = 150;
   y += await s.words(clean(c.headline, 90), 'heavy', 112, LEFT, y, WIDTH, INK, { height: 400 }) + 48;
-  y += await s.words(clean(c.subline, 90), 'heavy', 86, LEFT, y, WIDTH, accent, { height: 280 }) + 72;
+  y += await s.words(clean(c.subline, 90), 'heavy', 86, LEFT, y, WIDTH, s.theme?.warm ?? accent, { height: 280 }) + 72;
   y = Math.max(y, 800);
   for (const p of (c.points ?? []).slice(0, 3)) {
     s.card(60, y, 960, 112);
-    s.rect(96, y + 43, 26, 26, accent, 6);
+    s.rect(96, y + 43, 26, 26, s.theme?.warm ?? accent, 6);
     await s.words(clean(p, 80), 'body', 36, 150, y, 840, INK, { height: 112, middle: true });
     y += 132;
   }
@@ -176,9 +190,9 @@ const DRAW: Record<Exclude<Diagram['type'], 'system'>, (s: Sheet, labels: string
     const n = labels.length, gap = 14, w = (WIDTH - gap * (n - 1)) / n, base = 1100;
     for (const [i, label] of labels.entries()) {
       const h = 190 + (i * 320) / Math.max(1, n - 1), x = LEFT + i * (w + gap), top = base - h, k = 0.12 + (0.88 * i) / Math.max(1, n - 1);
-      s.rect(x, top, w, h, i === n - 1 ? accent : tint(accent, k), 18);
+      s.rect(x, top, w, h, i === n - 1 ? accent : s.shade(accent, k), 18);
       await s.words(String(i + 1), 'heavy', n > 4 ? 64 : 86, x, base - 130, w, k > 0.5 ? '#FFFFFF' : INK, { align: 'centre' });
-      await s.words(label, 'heavy', n > 3 ? 32 : 40, x + 4, top - 150, w - 8, i === n - 1 ? accent : INK, { height: 132, align: 'centre' });
+      await s.words(label, 'heavy', n > 3 ? 32 : 40, x + 4, top - 150, w - 8, i === n - 1 ? s.theme?.warm ?? accent : INK, { height: 132, align: 'centre' });
     }
   },
   async versus(s, [a, b, ...rest], accent) {
@@ -218,7 +232,7 @@ const DRAW: Record<Exclude<Diagram['type'], 'system'>, (s: Sheet, labels: string
     const n = labels.length, gap = 12, h = (660 - gap * (n - 1)) / n;
     for (const [i, label] of labels.entries()) {
       const y = 440 + i * (h + gap), half = (k: number) => 450 - (k * 230) / n, a = half(i), b = half(i + 1), k = 0.4 + (0.6 * i) / Math.max(1, n - 1);
-      s.path(`M${540 - a} ${y} H${540 + a} L${540 + b} ${y + h} H${540 - b} Z`, i === n - 1 ? accent : tint(accent, k));
+      s.path(`M${540 - a} ${y} H${540 + a} L${540 + b} ${y + h} H${540 - b} Z`, i === n - 1 ? accent : s.shade(accent, k));
       await s.words(label, 'heavy', 48, 540 - b + 24, y, 2 * b - 48, k > 0.55 ? '#FFFFFF' : INK, { ...mid, height: h });
     }
   },
@@ -230,7 +244,7 @@ async function headline(s: Sheet, text: string, muted: string, at = 58) {
   let dark = words, light = clean(muted, 30);
   if (!light) { const parts = words.split(' '), cut = Math.max(1, parts.length - Math.min(2, Math.floor(parts.length / 3))); dark = parts.slice(0, cut).join(' '); light = parts.slice(cut).join(' '); }
   const used = await s.words(dark, 'heavy', 68, 60, at, 960, INK, { height: light ? 150 : 210 });
-  await s.words(light, 'heavy', 68, 60, at + used + 12, 960, '#8d897f', { height: 76 });
+  await s.words(light, 'heavy', 68, 60, at + used + 12, 960, s.theme?.warm ?? '#8d897f', { height: 76 });
 }
 
 /** A line icon for a part of the system, picked from its name and drawn flat so it can be laid onto a slab. */
@@ -257,7 +271,7 @@ async function shine(s: Sheet, text: string, size: number, y: number, from: stri
 /** The system as a stack of glass-like slabs in three dimensions, each with its card alongside. */
 async function system(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
   const warm = /^#[0-9a-f]{6}$/i.test(who.second ?? '') ? who.second! : '#ffb020';
-  s.raw(backdrop(accent));
+  if (!s.theme) s.raw(backdrop(accent));
   const used = await s.words(clean(c.headline, 60), 'heavy', 74, 56, 52, 968, '#FFFFFF', { height: 100 });
   await shine(s, clean(d.muted, 30), 74, 52 + used + 14, warm, '#fff1cf', 90);
 
@@ -313,11 +327,30 @@ async function sketch(s: Sheet, c: Copy, who: Who, accent: string, d: Diagram) {
   await footer(s, who, accent);
 }
 
+/** The brand's own frame: its two logo colours, its logo and name across the top, and the post below. */
+async function framed(content: Buffer, who: Who, theme: Theme) {
+  const head = sheet('', theme), X = 54, TOP = 135;
+  if (who.brand) {
+    const px = 100 * S, inner = Math.round(px * 0.8);
+    const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"><circle cx="${px / 2}" cy="${px / 2}" r="${px / 2}" fill="#fff"/></svg>`);
+    const logo = await sharp(who.brand).resize({ width: inner, height: inner, fit: 'inside' }).png().toBuffer();
+    head.layers.push({ input: await sharp(circle).composite([{ input: logo, gravity: 'centre' }]).png().toBuffer(), left: 60 * S, top: 34 * S });
+  }
+  const x = who.brand ? 184 : 60;
+  await head.words(who.company ?? who.name, 'heavy', 40, x, 46, 760, '#FFFFFF', { height: 50 });
+  await head.words(theme.tagline, 'body', 25, x, 100, 760, theme.warm, { height: 32 });
+  const back = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * S}" height="${H * S}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="${theme.primary}"/><stop offset="1" stop-color="${theme.warm}"/></linearGradient><radialGradient id="cool" cx="85%" cy="8%" r="70%"><stop offset="0" stop-color="${theme.primary}" stop-opacity="0.5"/><stop offset="1" stop-color="${theme.primary}" stop-opacity="0"/></radialGradient><radialGradient id="hot" cx="6%" cy="98%" r="55%"><stop offset="0" stop-color="${theme.warm}" stop-opacity="0.22"/><stop offset="1" stop-color="${theme.warm}" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${H}" fill="${DEEP}"/><rect width="${W}" height="${H}" fill="url(#cool)"/><rect width="${W}" height="${H}" fill="url(#hot)"/><rect width="${W}" height="10" fill="url(#bar)"/></svg>`);
+  const body = await sharp(content).resize((W - 2 * X) * S, (H - TOP) * S).png().toBuffer();
+  return sharp(back).composite([{ input: body, left: X * S, top: TOP * S }, { input: await head.finish(), left: 0, top: 0 }]).png().toBuffer();
+}
+
 /** One finished post at the asked shape. The layout is 4:5; other shapes centre it on the same background. */
 export async function drawPoster(look: string, copy: Copy, who: Who, colour: string, aspect: string) {
-  const accent = accentOf(colour), found = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined, d = found;
-  const dark = look === 'hottake', bg = dark ? NIGHT : d?.type === 'system' ? DEEP : PAPER;
-  const s = sheet(bg);
+  const theme = who.theme, found = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined, d = found;
+  const accent = theme ? theme.primary : accentOf(colour);
+  const dark = look === 'hottake', bg = theme ? '' : dark ? NIGHT : d?.type === 'system' ? DEEP : PAPER;
+  const s = sheet(bg, theme);
+  if (theme) who = { ...who, second: theme.warm };
   if (dark) await hottake(s, copy, who, accent);
   else if (d?.type === 'system') await system(s, copy, who, accent, d);
   else if (d) await sketch(s, copy, who, accent, d);
@@ -325,5 +358,6 @@ export async function drawPoster(look: string, copy: Copy, who: Who, colour: str
   const [x, y] = aspect.split(':').map(Number);
   const ratio = x && y ? x / y : 0.8;
   const width = ratio >= 1 ? 2048 : Math.round(2048 * ratio), height = ratio >= 1 ? Math.round(2048 / ratio) : 2048;
-  return sharp(await s.finish()).resize(width, height, { fit: 'contain', background: bg }).jpeg({ quality: 93, chromaSubsampling: '4:4:4' }).toBuffer();
+  const page = theme ? await framed(await s.finish(), who, theme) : await s.finish();
+  return sharp(page).resize(width, height, { fit: 'contain', background: bg || DEEP }).jpeg({ quality: 93, chromaSubsampling: '4:4:4' }).toBuffer();
 }

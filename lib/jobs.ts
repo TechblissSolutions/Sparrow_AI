@@ -1,7 +1,7 @@
 // Steps shared by the buttons in the app and by autopilot.
 import { makeImage, trendSearch } from './ai';
 import { lookOf } from './looks';
-import { artPrompt, type Copy, industry, outdoors, direction, tradeOf } from './artwork';
+import { artPrompt, type Copy, industry, outdoors, direction, tradeOf, craft } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
 import { drawPoster } from './poster';
@@ -81,14 +81,25 @@ async function signer(client: any) {
     logo: person.name ? undefined : await media(client.brand.favicon || client.brand.logo),
     brand: await media(client.brand.logo || client.brand.favicon),
     marks: (await Promise.all([...(client.brand.corners?.left ?? []), ...(client.brand.corners?.right ?? [])].map(media))).filter((m): m is Buffer => Boolean(m)),
+    company,
     site: String(client.website ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
   };
+}
+
+/** The two colours of a technology brand's logo make its LinkedIn theme: a cool one to fill, a warm one to point. */
+async function brandTheme(client: any, palette?: { primary?: string; accent?: string }) {
+  if (!craft(client).tech) return;
+  const found = [...(await brandColours(client)), palette?.primary, palette?.accent].filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c ?? ''));
+  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const warm = (c: string) => { const [r, , b] = rgb(c); return r > b + 60; };
+  const bright = (c: string) => { const [r, g, b] = rgb(c); return 0.299 * r + 0.587 * g + 0.114 * b > 50; };
+  return { primary: found.find((c) => !warm(c) && bright(c)) ?? '#1f7ae0', warm: found.find(warm) ?? '#ffa31a', tagline: 'AI Business Growth' };
 }
 
 export async function createImage(client: any, brief: string, aspect: string, reference?: { mime: string; data: string }, copy: Copy = {}, report?: { issues: string[] }) {
   const guide = await ensureGuide(client);
   if (lookOf(copy.look)?.text) {
-    const data = await drawPoster(copy.look!, copy, { ...(await signer(client)), second: guide.palette?.accent }, guide.palette?.primary ?? '', aspect);
+    const data = await drawPoster(copy.look!, copy, { ...(await signer(client)), second: guide.palette?.accent, theme: await brandTheme(client, guide.palette) }, guide.palette?.primary ?? '', aspect);
     const [m] = await db()`insert into media (client_id, mime, data) values (${client.id}, 'image/jpeg', ${data}) returning id`;
     return m.id as string;
   }
