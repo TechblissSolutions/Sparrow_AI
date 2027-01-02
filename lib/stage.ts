@@ -2,22 +2,33 @@
 // Code draws it, so every word is exact and no picture has to be generated.
 import sharp from 'sharp';
 import type { Copy, Diagram } from './artwork';
+import { CONTACT_ICONS } from './frame';
 import { clean, diagramOf, sheet, type Who } from './poster';
 
 export type Theme = { primary: string; warm: string; tagline: string };
 
 const W = 1080, H = 1350, S = 2, M = 72, WIDE = W - 2 * M;
-const NIGHT = '#050a18', WHITE = '#ffffff', INK = '#141b2d', SOFT = '#6b7285';
+const NIGHT = '#050a18', WHITE = '#ffffff', INK = '#12395f', SOFT = '#46668a', ROYAL = '#0a63b8';
 
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** k of colour a over colour b. */
 const mix = (a: string, b: string, k: number) => `#${rgb(a).map((v, i) => Math.round(v * k + rgb(b)[i] * (1 - k)).toString(16).padStart(2, '0')).join('')}`;
 
 type Stage = ReturnType<typeof stage>;
+/** The same hue at full strength, so a logo colour stays bright on screen. */
+function vivid(hex: string, light: number) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return hex;
+  const h = ((max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4) + 6) % 6;
+  const chroma = 1 - Math.abs(2 * light - 1), x = chroma * (1 - Math.abs((h % 2) - 1)), m = light - chroma / 2;
+  const [cr, cg, cb] = [[chroma, x, 0], [x, chroma, 0], [0, chroma, x], [0, x, chroma], [x, 0, chroma], [chroma, 0, x]][Math.floor(h)];
+  return `#${[cr, cg, cb].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function stage(theme: Theme) {
   const s = sheet(WHITE);
   /** The warm colour, dark enough to read on white. */
-  const deep = mix(theme.warm, '#000000', 0.8);
+  const deep = theme.warm;
   let n = 0;
   const gradient = (stops: [number, string, number?][], [x1, y1, x2, y2] = [0, 0, 0, 1]) => {
     const id = `g${n++}`;
@@ -27,7 +38,7 @@ function stage(theme: Theme) {
   /** A soft pool of light. */
   const glow = (cx: number, cy: number, rx: number, ry: number, colour: string, strength: number) => {
     const id = `r${n++}`;
-    s.raw(`<radialGradient id="${id}"><stop offset="0" stop-color="${colour}" stop-opacity="${strength * 0.3}"/><stop offset="0.45" stop-color="${colour}" stop-opacity="${strength * 0.1}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`);
+    s.raw(`<radialGradient id="${id}"><stop offset="0" stop-color="${colour}" stop-opacity="${strength * 0.55}"/><stop offset="0.45" stop-color="${colour}" stop-opacity="${strength * 0.2}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`);
   };
   /** A solid block seen from slightly above: the front face, the top and the right side. */
   const block = (x: number, y: number, w: number, h: number, colour: string, d = 26, o: { lit?: boolean } = {}) => {
@@ -35,8 +46,8 @@ function stage(theme: Theme) {
     if (o.lit) glow(x + w / 2, y + h / 2, w * 1.05, h * 0.9 + 70, colour, 0.55);
     s.raw(`<ellipse cx="${x + w / 2 + d / 2}" cy="${y + h + 8}" rx="${w * 0.66}" ry="16" fill="#000" opacity="0.1"/>`);
     s.raw(`<path d="M${x} ${y} L${x + d} ${y - k} H${x + w + d} L${x + w} ${y} Z" fill="${gradient([[0, mix(WHITE, colour, 0.5)], [1, mix(WHITE, colour, 0.22)]])}"/>`);
-    s.raw(`<path d="M${x + w} ${y} L${x + w + d} ${y - k} V${y + h - k} L${x + w} ${y + h} Z" fill="${mix(colour, '#000000', 0.74)}"/>`);
-    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${gradient([[0, colour], [1, mix(colour, NIGHT, 0.88)]], [0, 0, 0.35, 1])}"/>`);
+    s.raw(`<path d="M${x + w} ${y} L${x + w + d} ${y - k} V${y + h - k} L${x + w} ${y + h} Z" fill="${mix(colour, '#000000', 0.82)}"/>`);
+    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${gradient([[0, mix(WHITE, colour, 0.16)], [1, colour]], [0, 0, 0.35, 1])}"/>`);
     s.raw(`<path d="M${x} ${y + h} V${y} H${x + w}" stroke="#fff" stroke-opacity="0.65" stroke-width="2" fill="none"/>`);
   };
   /** A pale card with a fine edge. */
@@ -48,7 +59,7 @@ function stage(theme: Theme) {
   const bead = async (cx: number, cy: number, r: number, colour: string, label: string) => {
     glow(cx, cy, r * 2.4, r * 2.4, colour, 0.5);
     const id = `b${n++}`;
-    s.raw(`<radialGradient id="${id}" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${mix(WHITE, colour, 0.65)}"/><stop offset="0.5" stop-color="${colour}"/><stop offset="1" stop-color="${mix(colour, '#000000', 0.55)}"/></radialGradient><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/>`);
+    s.raw(`<radialGradient id="${id}" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${mix(WHITE, colour, 0.65)}"/><stop offset="0.5" stop-color="${colour}"/><stop offset="1" stop-color="${mix(colour, '#000000', 0.82)}"/></radialGradient><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/>`);
     await s.words(label, 'display', r * 0.95, cx - r, cy - r, r * 2, NIGHT, { align: 'centre', middle: true, height: r * 2 });
   };
   return { ...s, theme, deep, gradient, glow, block, panel, bead };
@@ -62,18 +73,18 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     const n = labels.length, d = 30, gap = 14, w = (WIDE - d - gap * (n - 1)) / n, base = 1076, tall = base - top - 150;
     for (const [i, label] of labels.entries()) {
       const h = tall * (0.3 + (0.7 * i) / Math.max(1, n - 1)), x = M + i * (w + gap), y = base - h, last = i === n - 1;
-      t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, '#14224a', 0.35 + (0.65 * i) / Math.max(1, n - 1)), d, { lit: last });
+      t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, ROYAL, 0.35 + (0.65 * i) / Math.max(1, n - 1)), d, { lit: last });
       await t.words(String(i + 1), 'display', n > 4 ? 76 : 104, x, base - 130, w, last ? NIGHT : WHITE, { align: 'centre' });
       await t.words(label, 'display', n > 3 ? 32 : 40, x + 4, y - 130, w - 8, last ? t.deep : INK, { height: 100, align: 'centre', middle: true, leading: 0.98 });
     }
   },
   async funnel(t, labels, top) {
-    const n = labels.length, gap = 30, h = Math.min(132, (1060 - top - gap * (n - 1)) / n), cx = W / 2;
+    const n = labels.length, gap = 30, h = Math.min(132, (1008 - top - gap * (n - 1)) / n), cx = W / 2;
     for (let i = n - 1; i >= 0; i--) {
       const y = top + 36 + i * (h + gap), rx = 440 - i * (220 / Math.max(1, n - 1)), low = rx - 34, ry = rx * 0.085, last = i === n - 1;
-      const colour = last ? t.theme.warm : mix(t.theme.primary, '#14224a', 0.45 + (0.55 * i) / Math.max(1, n - 1));
+      const colour = last ? t.theme.warm : mix(t.theme.primary, ROYAL, 0.45 + (0.55 * i) / Math.max(1, n - 1));
       if (last) t.glow(cx, y + h / 2, rx * 1.5, h * 1.5, colour, 0.6);
-      t.raw(`<path d="M${cx - rx} ${y} A${rx} ${ry} 0 0 0 ${cx + rx} ${y} L${cx + low} ${y + h} A${low} ${ry} 0 0 1 ${cx - low} ${y + h} Z" fill="${t.gradient([[0, mix(colour, '#000000', 0.55)], [0.32, colour], [0.5, mix(WHITE, colour, 0.18)], [1, mix(colour, '#000000', 0.5)]], [0, 0, 1, 0])}"/>`);
+      t.raw(`<path d="M${cx - rx} ${y} A${rx} ${ry} 0 0 0 ${cx + rx} ${y} L${cx + low} ${y + h} A${low} ${ry} 0 0 1 ${cx - low} ${y + h} Z" fill="${t.gradient([[0, mix(colour, '#000000', 0.82)], [0.32, colour], [0.5, mix(WHITE, colour, 0.22)], [1, mix(colour, '#000000', 0.8)]], [0, 0, 1, 0])}"/>`);
       t.raw(`<ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${mix(WHITE, colour, 0.28)}" stroke="#fff" stroke-opacity="0.6" stroke-width="2"/>`);
       await t.words(labels[i], 'display', 50, cx - low + 20, y + ry * 0.6, 2 * low - 40, last ? NIGHT : WHITE, { ...centre, height: h - ry * 0.3 });
     }
@@ -95,7 +106,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     const w = 440, y = top + 20, h = 1076 - y;
     for (const side of [0, 1]) {
       const good = side === 1, x = good ? M + w + 56 : M, up = good ? 0 : 38;
-      if (good) { t.glow(x + w / 2, y + h / 2, w, h * 0.7, t.theme.primary, 0.65); t.block(x, y, w - 26, h, mix(t.theme.primary, '#14224a', 0.85), 26); }
+      if (good) { t.glow(x + w / 2, y + h / 2, w, h * 0.7, t.theme.primary, 0.65); t.block(x, y, w - 26, h, mix(t.theme.primary, ROYAL, 0.85), 26); }
       else t.panel(x, y + up, w, h - up);
       await t.words(good ? b : a, 'display', 50, x + 30, y + up + 18, w - 86, good ? WHITE : SOFT, { ...centre, height: 110, leading: 0.98 });
       for (let i = 0; i < 3; i++) {
@@ -141,19 +152,19 @@ const BRANCHES = [['#2f9e5b', '#cdeed8', '#e6f6ec'], ['#e0567a', '#fbd3dd', '#fd
 
 /** The cheat sheet: a white page, the subject mapped as a tree, and what each line does beside it. */
 async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
-  const t = sheet('#ffffff'), cards = d.cards!.slice(0, 6);
+  const t = sheet(WHITE), cards = d.cards!.slice(0, 6);
   const leaves = cards.map((c) => (c.rows ?? []).slice(0, 3));
   const count = cards.reduce((n, _, i) => n + 1 + leaves[i].length, 1);
   const keyword = d.keyword ?? '';
 
   let x = 56;
   if (who.brand) {
-    const logo = await sharp(who.brand).resize({ width: 104 * S, height: 104 * S, fit: 'inside' }).png().toBuffer();
+    const logo = await sharp(who.brand).resize({ width: 250 * S, height: 104 * S, fit: 'inside' }).png().toBuffer();
     const m = await sharp(logo).metadata();
     t.layers.push({ input: logo, left: x * S, top: Math.round(102 * S - (m.height ?? 0) / 2) });
     x += Math.round((m.width ?? 0) / S) + 26;
   }
-  await t.words(clean(copy.headline, 60), 'display', 58, x, 48, W - 56 - x, INK, { height: 78, middle: true });
+  await t.words(clean(copy.headline, 60), 'display', 58, x, 48, W - 56 - x, ROYAL, { height: 78, middle: true });
   await t.words(clean(d.muted, 60), 'text', 27, x, 132, W - 56 - x, SOFT, { height: 36 });
   t.raw(`<rect x="56" y="180" width="${W - 112}" height="3" rx="1.5" fill="${theme.primary}"/><rect x="56" y="180" width="150" height="3" rx="1.5" fill="${theme.warm}"/>`);
 
@@ -199,7 +210,7 @@ async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
   }
 
   await t.words(d.layer?.title ?? '', 'text', 25, 56, bottom + 8, W - 112, SOFT, { height: 34, align: 'centre' });
-  if (keyword) await t.words(`Comment \u201C${keyword}\u201D and I\u2019ll send it.`, 'display', 44, 56, bottom + 40, W - 112, mix(theme.warm, '#000000', 0.82), { height: 56, align: 'centre' });
+  if (keyword) await t.words(`Comment \u201C${keyword}\u201D and I\u2019ll send it.`, 'display', 44, 56, bottom + 40, W - 112, theme.warm, { height: 56, align: 'centre' });
   await brandFooter(t, who, theme);
   return t.finish();
 }
@@ -221,9 +232,9 @@ async function points(t: Stage, list: string[], top: number) {
   }
 }
 
-/** The brand's footer, the same on every post: its partner icons and services, then how to reach it. */
+/** The brand's footer, the same on every post: its partner icons on white, then the contact bar in its own colours. */
 async function brandFooter(t: Pick<Stage, 'raw' | 'words' | 'layers'>, who: Who, theme: Theme) {
-  t.raw(`<rect x="${M}" y="1138" width="${WIDE}" height="2" fill="${INK}" opacity="0.12"/><rect x="${M}" y="1138" width="150" height="3" fill="${theme.warm}"/>`);
+  t.raw(`<rect x="0" y="1128" width="${W}" height="${H - 1128}" fill="${WHITE}"/><linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="${theme.primary}"/><stop offset="0.6" stop-color="${mix(theme.primary, '#000000', 0.8)}"/><stop offset="1" stop-color="${theme.primary}"/></linearGradient><rect x="0" y="1250" width="${W}" height="100" fill="url(#bar)"/><rect x="0" y="1246" width="${W}" height="6" fill="${theme.warm}"/>`);
   /** A picture centred in a box, as large as it fits. */
   const place = async (file: Buffer, cx: number, cy: number, width: number, height: number) => {
     // Multiplied, so a logo saved on white sits on the page without a white box.
@@ -231,19 +242,38 @@ async function brandFooter(t: Pick<Stage, 'raw' | 'words' | 'layers'>, who: Who,
     const m = await sharp(png).metadata();
     t.layers.push({ input: png, blend: 'multiply', left: Math.round(cx * S - (m.width ?? 0) / 2), top: Math.round(cy * S - (m.height ?? 0) / 2) });
   };
-  if (who.strip) await place(who.strip, W / 2, 1218, WIDE, 132);
+  if (who.strip) await place(who.strip, W / 2, 1188, 960, 108);
   else {
     const marks = (who.marks ?? []).slice(0, 8), gap = 78;
-    for (const [i, mark] of marks.entries()) await place(mark, W / 2 + (i - (marks.length - 1) / 2) * gap, 1194, 48, 48);
-    await t.words((who.services ?? []).slice(0, 4).join('    |    '), 'display', 26, M, marks.length ? 1236 : 1200, WIDE, INK, { height: 36, align: 'centre' });
+    for (const [i, mark] of marks.entries()) await place(mark, W / 2 + (i - (marks.length - 1) / 2) * gap, 1168, 48, 48);
+    await t.words((who.services ?? []).slice(0, 4).join('    |    '), 'display', 26, M, marks.length ? 1204 : 1172, WIDE, INK, { height: 36, align: 'centre' });
   }
-  await t.words((who.contacts?.length ? who.contacts : [who.site]).join('    |    '), 'text', 26, M, 1296, WIDE, INK, { height: 36, align: 'centre' });
+
+  // Each contact with its own icon, spread evenly across the bar.
+  const list = (who.contacts?.length ? who.contacts : [who.site]).filter(Boolean).slice(0, 3);
+  const slot = (W - 60) / Math.max(1, list.length), cy = 1301;
+  for (const [i, value] of list.entries()) {
+    const mark = CONTACT_ICONS[value.includes('@') ? 'email' : /^\+?[\d\s()-]+$/.test(value) ? 'phone' : 'web'];
+    await t.words(value, 'display', 29, 30 + i * slot + 46, cy - 24, slot - 56, WHITE, { height: 48, middle: true });
+    const text = t.layers.pop()!, m = await sharp(text.input as Buffer).metadata();
+    const width = (m.width ?? 0) / S, x = 30 + i * slot + (slot - width - 42) / 2;
+    t.layers.push({ ...text, left: Math.round((x + 42) * S) });
+    t.raw(`<g transform="translate(${x},${cy - 16}) scale(1.33)" fill="none" stroke="${WHITE}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${mark}</g>`);
+    if (i) t.raw(`<rect x="${30 + i * slot}" y="${cy - 22}" width="3" height="44" rx="1.5" fill="${theme.warm}"/>`);
+  }
 }
 
 /** The logo and name across the top, and the brand's footer along the bottom. */
 async function frame(t: Stage, who: Who) {
   let x = M;
   if (who.brand) {
+    const full = await sharp(who.brand).trim().png().toBuffer(), shape = await sharp(full).metadata();
+    if ((shape.width ?? 1) / (shape.height ?? 1) > 2) {
+      const wide = await sharp(full).resize({ width: 420 * S, height: 128 * S, fit: 'inside' }).png().toBuffer();
+      const m = await sharp(wide).metadata();
+      t.layers.push({ input: wide, blend: 'multiply', left: Math.round((W * S - (m.width ?? 0)) / 2), top: Math.round(104 * S - (m.height ?? 0) / 2) });
+      return brandFooter(t, who, t.theme);
+    }
     const logo = await sharp(who.brand).trim().resize({ width: 260 * S, height: 116 * S, fit: 'inside' }).png().toBuffer();
     const m = await sharp(logo).metadata();
     t.layers.push({ input: logo, left: M * S, top: Math.round(100 * S - (m.height ?? 0) / 2) });
@@ -258,6 +288,7 @@ async function frame(t: Stage, who: Who) {
 /** One finished 4:5 page. */
 export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme) {
   const d = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined;
+  theme = { ...theme, primary: vivid(theme.primary, 0.46), warm: vivid(theme.warm, 0.5) };
   if (d?.type === 'system') return cheatsheet(copy, who, theme, d);
   const t = stage(theme);
   t.glow(980, 40, 820, 620, theme.primary, 0.42);
@@ -271,15 +302,15 @@ export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme
   if (look === 'hottake') {
     await t.words(clean(copy.subline, 40) || 'Unpopular opinion:', 'text', 42, M, y, WIDE, t.deep, { height: 60 });
     y += 90;
-    await t.words(first, 'display', 164, M, y, WIDE, INK, { height: 750, leading: 0.94, middle: true });
+    await t.words(first, 'display', 164, M, y, WIDE, ROYAL, { height: 750, leading: 0.94, middle: true });
   } else {
     const big = d ? 100 : 108;
-    y += await t.words(first, 'display', big, M, y, WIDE, INK, { height: d ? 214 : 262, leading: 0.94 }) + 22;
+    y += await t.words(first, 'display', big, M, y, WIDE, ROYAL, { height: d ? 214 : 262, leading: 0.94 }) + 22;
     if (second) y += await t.words(second, 'display', d ? 70 : 72, M, y, WIDE, t.deep, { height: d ? 110 : 160, leading: 0.96 }) + 22;
     const top = Math.max(y + 24, d ? 450 : 500);
     if (d) {
       await SCENES[d.type as keyof typeof SCENES](t, d.labels, top);
-      if (d.note) await t.words(d.note, 'text', 32, M, 1092, WIDE, second ? SOFT : t.deep, { height: 40, align: 'centre' });
+      if (d.note) await t.words(d.note, 'text', 32, M, 1086, WIDE, second ? SOFT : t.deep, { height: 40, align: 'centre' });
     } else await points(t, copy.points ?? [], top);
   }
   await frame(t, who);
