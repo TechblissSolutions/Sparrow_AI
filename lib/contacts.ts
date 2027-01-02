@@ -2,6 +2,7 @@
 import { db } from './db';
 import { fetchPublic } from './brandmarks';
 import { parseContacts, scriptsOf } from './contactparse';
+import { renderPage } from './render';
 
 export async function findContacts(website: string, name = '') {
   const home = await fetchPublic(/^https?:\/\//i.test(website) ? website : `https://${website}`, 3_000_000).catch(() => null);
@@ -20,6 +21,14 @@ export async function findContacts(website: string, name = '') {
   await more(['/contact', '/contact-us'].map((p) => new URL(p, home.url).href), false);
   // Sites built with React and similar keep their contact details inside their own JavaScript files.
   await more(scriptsOf(sources[0].text, home.url), true);
+  // Still missing: read the pages as a visitor sees them.
+  for (const address of [home.url, new URL('/contact', home.url).href]) {
+    if (found.phone && found.email) break;
+    const seen = await renderPage(address).catch(() => null);
+    if (!seen) continue;
+    sources.push({ text: seen.html, script: false });
+    found = parseContacts(sources, home.url, name);
+  }
   return found;
 }
 

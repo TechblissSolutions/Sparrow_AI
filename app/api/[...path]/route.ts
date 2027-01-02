@@ -731,6 +731,12 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
       try { await db()`select 1`; return NextResponse.json({ ok: true }); }
       catch (e) { console.error(e); return NextResponse.json({ ok: false }, { status: 503 }); }
     }
+    // Preview builds only: shows whether the browser that reads JavaScript sites starts on the server. Takes no input.
+    if (req.method === 'GET' && path === 'browser-check' && process.env.VERCEL_ENV === 'preview') {
+      const { renderPage } = await import('@/lib/render');
+      const seen = await renderPage('https://rudrait.co.in');
+      return NextResponse.json({ ok: !!seen, characters: seen?.text.length ?? 0 });
+    }
     // Signed by Razorpay, so it is checked on the raw body and skips the browser rules below.
     if (req.method === 'POST' && path === 'razorpay') return NextResponse.json(await razorpayWebhook(await req.text(), req.headers.get('x-razorpay-signature') ?? ''));
     const social = req.method === 'GET' && path.match(/^oauth\/(linkedin|meta)\/(start|callback)$/);

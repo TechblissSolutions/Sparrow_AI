@@ -2,6 +2,7 @@
 import sharp from 'sharp';
 import { db } from './db';
 import { publicUrl } from './web';
+import { renderPage } from './render';
 
 export async function fetchPublic(input: string, max: number) {
   let url = await publicUrl(input);
@@ -108,8 +109,13 @@ export async function findBrandMarks(clientId: number, website: string, name = '
   try {
     const page = await fetchPublic(website, 3_000_000);
     const base = page?.url ?? (await publicUrl(website)).href;
-    const html = page?.data.toString('utf8') ?? '';
-    const found = candidates(html, base, name);
+    let html = page?.data.toString('utf8') ?? '';
+    let found = candidates(html, base, name);
+    // No logo in what the server sent: look at the page as a browser builds it.
+    if (!found.logo.length) {
+      const seen = await renderPage(base).catch(() => null);
+      if (seen) { html = seen.html; found = candidates(html, base, name); }
+    }
     await take('logo', found.logo);
     if (!out.logo) await take('logo', rankLogos(await scriptLogos(html, base), base, name));
     await take('favicon', found.favicon);
