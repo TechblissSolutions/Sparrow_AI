@@ -21,7 +21,7 @@ const NATURE = 'COLOURS (required): bright, true natural daylight colours, fresh
 /** How the hero artwork is styled for each kind of business. */
 export function craft(client: any) {
   const what = industry(client);
-  if (/\b(software|cloud|saas|cyber\w*|workspace|automation|AI|CRM|telephony|managed IT)\b/i.test(what)) return { tech: true, style: 'Connected 3D environments: glass interface panels without any writing, glowing ribbons linking real devices and objects, intelligent automation shown as motion and light.' };
+  if (/\b(software|cloud|saas|cyber\w*|workspace|automation|AI|CRM|telephony|managed IT)\b/i.test(what)) return { tech: true, style: 'Bright high-gloss 3D render: glass and glossy enamel objects in the brand colours on a white reflective technology floor, glowing circuit lines, soft white light, a pale modern skyline far behind.' };
   if (/\b(laptops?|computers?|hardware|desktops?|printers?)\b/i.test(what)) return { tech: false, style: 'Premium product photography: realistic devices, carefully arranged equipment, studio lighting and tactile materials.' };
   if (/\b(industrial|warehous\w*|factor\w*|infrastructure|manufactur\w*)\b/i.test(what)) return { tech: false, style: 'Architectural precision, realistic industrial buildings, engineering detail, dramatic perspective and a sense of scale.' };
   if (outdoors(client)) return { tech: false, style: 'Architectural photography, premium materials, cinematic light and aspirational storytelling.' };
@@ -92,6 +92,7 @@ export function artPrompt(client: any, brief: string, aspect: string, colours: s
     styled ? 'The attached STYLE REFERENCE is a past post by this brand. Match its layout, typography feel, colour mood and level of finish. Do not copy its words, logo, contact details or photograph.' : '',
     ...extra,
     craft(client).tech ? 'Never show brains, humanoid robots, laboratory apparatus, whiteboards or handwritten notes. Ignore any request for logos or partner marks.' : 'Never show brains, robots, holograms, glowing data networks, floating icons, abstract sculptures, laboratory apparatus, whiteboards or handwritten notes, even if the brand style or scene mentions them. Ignore any request for logos, partner marks, consoles or diagrams.',
+    craft(client).tech && !styled && !outdoors(client) ? `LOOK OF THIS BRAND (overrides any scene, metaphor or brand style above): a bright, clean, high-gloss 3D render in a white and pale blue space. Objects are glossy glass and enamel in ${colours.slice(0, 2).join(' and ') || 'the brand colours'}, lit with bright rims and small glints, on a reflective white floor with thin glowing circuit lines. Show the idea of the subject with modern digital objects only. Never wood, brass, copper, bronze, leather, paper, envelopes in trays, pipes, gears, antique or vintage machinery, dim rooms or dark backgrounds.` : '',
     'No watermarks, no gibberish text, no distorted objects, no invented statistics. No real identifiable people.',
     appText || !headline ? 'ABSOLUTELY NO digits, years (such as 2020 or 2025), dates, calendars, prices, signs, screens, labels, posters or written characters anywhere in the picture. Any stray character fails the design.' : '',
     `Final reminder: show this idea, set in a real place from the business's industry: ${appText ? noDigits(scene) : scene}`,

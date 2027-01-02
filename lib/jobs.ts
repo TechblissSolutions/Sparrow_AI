@@ -116,7 +116,7 @@ export async function createImage(client: any, brief: string, aspect: string, re
   // By default the app prints the words itself, so spelling is exact in every script. 'model' lets the AI draw them.
   const appText = client.brand.text_mode !== 'model' || !!lookOf(copy.look)?.list;
   // The logo is used exactly as it is, so a dark logo needs a light design unless a white version has been uploaded.
-  const tones: ('light' | 'dark')[] = detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['dark', 'light'] : ['light'];
+  const tones: ('light' | 'dark')[] = craft(client).tech ? ['light'] : detected === 'dark' ? ['dark'] : client.brand.logo_light ? ['dark', 'light'] : ['light'];
   const theme = nextTheme(client.brand.last_theme, tones, copy.variant, tradeOf(client));
   const tone = theme.tone;
   // Each design shows the next thing the business offers, so the picture is always about its own trade.

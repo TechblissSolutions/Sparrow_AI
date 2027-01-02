@@ -13,11 +13,11 @@ const IDEAS: { id: string; serif?: boolean; scene: string }[] = [
 export const THEMES = IDEAS.map((i) => i.id);
 // Technology and service businesses sell no land or buildings, so their ideas come from how their customers work.
 const TECH: typeof IDEAS = [
-  { id: 'team', serif: true, scene: 'a small team at work together in a bright modern office, warm and natural, seen from slightly behind, their laptops and screens showing abstract glowing shapes' },
-  { id: 'desk', scene: 'one open laptop on a clean desk by a large window, with streams of light rising from its screen and linking a phone, a headset and simple cloud and shield shapes into one connected system' },
-  { id: 'link', serif: true, scene: 'two business people shaking hands, photographed close, with fine lines of light spreading from the handshake into a connected network' },
-  { id: 'flow', scene: 'a ribbon of light running through a chain of floating glass panels without any writing, turning a scattered pile of tasks on one side into a neat ordered row on the other' },
-  { id: 'shield', scene: 'a polished glass shield standing in front of laptops and server lights, calm and solid, a clear picture of work that is protected' },
+  { id: 'team', scene: 'a few large glossy 3D tiles in the brand colours (cloud, shield, envelope, chat and chart symbols) standing on a white reflective floor, joined by glowing circuit lines to one central processor chip' },
+  { id: 'desk', scene: 'a sleek modern laptop on a white reflective platform, glossy 3D tiles in the brand colours floating out of its glowing screen and connected by lines of light' },
+  { id: 'link', scene: 'two large glossy 3D puzzle pieces in the brand colours locking together, glowing circuit lines running from them across a white reflective floor' },
+  { id: 'flow', scene: 'a glossy 3D ribbon of light in the brand colours carrying small glass tiles from a loose cluster on one side into a neat rising stack on the other' },
+  { id: 'shield', scene: 'one oversized glossy 3D glass shield in the brand colours on a lit white platform, circuit lines spreading from its base' },
 ];
 export type Trade = 'land' | 'tech' | 'other';
 /** The ideas that make sense for a trade: a block of ground or a key would be odd for a business without property. */

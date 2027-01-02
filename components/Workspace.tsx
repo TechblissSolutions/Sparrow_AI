@@ -66,7 +66,7 @@ export default function Workspace({ id, admin }: { id: number; admin: boolean })
   return (
     <main className="shell">
       <aside>
-      <h1>{(data.client.brand.favicon || data.client.brand.logo) && <img className="mark" src={`/api/media/${data.client.brand.favicon || data.client.brand.logo}`} alt="" />}{data.client.name}</h1>
+      <h1>{(data.client.brand.logo || data.client.brand.favicon) && <img className="mark" src={`/api/media/${data.client.brand.logo || data.client.brand.favicon}`} alt="" />}{data.client.name}</h1>
       {diy && <span className="tag approved">{data.client.credits} credits</span>}
       <div className="muted">{[data.client.website, `Times shown in ${data.client.timezone}`].filter(Boolean).join(' · ')}</div>
       <nav className="tabs" role="tablist">
@@ -277,7 +277,7 @@ function Version({ v, client, post, admin, run, busy, locked }: { v: any; client
     <article className={`version${chosen ? ' chosen' : ''}`}>
       <div className="row between"><h3>{v.label}</h3>{chosen && <span className="tag approved">Selected</span>}</div>
       {v.media_id && <button type="button" className="zoomable" title="View full size" onClick={() => view(`/api/media/${v.media_id}`, c.title ?? 'Design', `design-${v.id}.png`)}><img src={`/api/media/${v.media_id}`} alt={c.image_prompt} /></button>}
-      {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} copy={c} brand={{ name: client.name, site: client.website, logo: client.brand.favicon || client.brand.logo }} />}
+      {v.media_id && <Reel media={v.media_id} name={`reel-${v.id}`} copy={c} brand={{ name: client.name, site: client.website, logo: client.brand.logo || client.brand.favicon }} />}
       {edit ? (
         <form onSubmit={(e) => { e.preventDefault(); const f = field(e.currentTarget); run('Saving', async () => { await api(`versions/${v.id}`, 'PATCH', f); setEdit(false); }); }}>
           {post.channel === 'blog' && <input name="title" defaultValue={c.title} aria-label="Title" />}
