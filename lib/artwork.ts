@@ -2,7 +2,7 @@ import type { Guide } from './guide';
 import { lookOf } from './looks';
 import { greetingIdea } from './themes';
 // The design brief sent to the image model.
-export type Diagram = { type: 'system' | 'leak' | 'stairs' | 'versus' | 'matrix' | 'equation' | 'funnel'; labels: string[]; note?: string; muted?: string; cards?: { title?: string; tag?: string; rows?: string[] }[]; layer?: { title?: string; steps?: string[] }; left?: { title?: string; lines?: string[] }; right?: { title?: string; lines?: string[] } };
+export type Diagram = { type: 'system' | 'leak' | 'stairs' | 'versus' | 'matrix' | 'equation' | 'funnel'; labels: string[]; note?: string; muted?: string; keyword?: string; cards?: { title?: string; tag?: string; rows?: string[] }[]; layer?: { title?: string; steps?: string[] }; left?: { title?: string; lines?: string[] }; right?: { title?: string; lines?: string[] } };
 export type Copy = { variant?: number; diagram?: Diagram; headline?: string; subline?: string; points?: string[]; cta?: string; support?: string; festival?: boolean; language?: string; look?: string; list?: 'tick' | 'number' | 'versus'; off_offer?: boolean; serif?: boolean; subject?: string };
 /** When the app prints the words itself, numbers and years in the scene description only tempt the model to draw them. */
 const noDigits = (t: string) => t.replace(/\b\d[\d,.:%/-]*\b/g, '').replace(/\b(calendar|date|year|poster|signboard|sign|banner|billboard|screen|dashboard|chart|graph|invoice|document|label|price tag)s?\b/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();

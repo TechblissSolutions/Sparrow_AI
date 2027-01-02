@@ -150,26 +150,72 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
   },
 };
 
-/** The whole system as slabs of one machine, stacked, with each part named beside its layer. */
-async function machine(t: Stage, d: Diagram, top: number) {
-  const cards = d.cards!, n = cards.length, y0 = top + 60, step = Math.min(128, (1060 - y0) / Math.max(1, n - 1)), cx = 270, w = 190, h = 74, deep = 34;
-  t.floor(1110);
-  t.raw(`<rect x="${cx - 4}" y="${y0 - 90}" width="8" height="${(n - 1) * step + 140}" fill="${t.gradient([[0, t.theme.warm, 0], [1, t.theme.warm, 0.9]])}"/>`);
-  for (let i = n - 1; i >= 0; i--) {
-    const y = y0 + i * step, colour = i === n - 1 ? t.theme.warm : mix(t.theme.primary, '#14224a', 0.4 + (0.6 * i) / Math.max(1, n - 1));
-    t.glow(cx, y + deep, w * 1.3, h * 1.2, colour, 0.4);
-    t.raw(`<path d="M${cx - w} ${y} L${cx} ${y + h} V${y + h + deep} L${cx - w} ${y + deep} Z" fill="${mix(colour, '#000000', 0.72)}"/><path d="M${cx + w} ${y} L${cx} ${y + h} V${y + h + deep} L${cx + w} ${y + deep} Z" fill="${mix(colour, '#000000', 0.5)}"/>`);
-    t.raw(`<path d="M${cx} ${y - h} L${cx + w} ${y} L${cx} ${y + h} L${cx - w} ${y} Z" fill="${t.gradient([[0, mix(WHITE, colour, 0.4)], [1, colour]], [0, 0, 1, 1])}" stroke="#fff" stroke-opacity="0.55" stroke-width="2"/>`);
+/** One colour per branch of the map: the mark, the strong label and the pale one. */
+const BRANCHES = [['#2f9e5b', '#cdeed8', '#e6f6ec'], ['#e0567a', '#fbd3dd', '#fdeaef'], ['#e98a15', '#fde0b8', '#feefdb'], ['#6a5acd', '#ddd7fa', '#eeebfd'], ['#1e88c7', '#cbe7f8', '#e6f3fc'], ['#14958a', '#c6ebe7', '#e3f5f3']];
+const INK = '#141b2d', SOFT = '#6b7285';
+
+/** The cheat sheet: a white page, the subject mapped as a tree, and what each line does beside it. */
+async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
+  const t = sheet('#ffffff'), cards = d.cards!.slice(0, 6);
+  const leaves = cards.map((c) => (c.rows ?? []).slice(0, 3));
+  const count = cards.reduce((n, _, i) => n + 1 + leaves[i].length, 1);
+  const keyword = d.keyword ?? '';
+
+  let x = 56;
+  if (who.brand) {
+    const logo = await sharp(who.brand).resize({ width: 104 * S, height: 104 * S, fit: 'inside' }).png().toBuffer();
+    const m = await sharp(logo).metadata();
+    t.layers.push({ input: logo, left: x * S, top: Math.round(102 * S - (m.height ?? 0) / 2) });
+    x += Math.round((m.width ?? 0) / S) + 26;
   }
+  await t.words(clean(copy.headline, 60), 'display', 58, x, 48, W - 56 - x, INK, { height: 78, middle: true });
+  await t.words(clean(d.muted, 60), 'text', 27, x, 132, W - 56 - x, SOFT, { height: 36 });
+  t.raw(`<rect x="56" y="180" width="${W - 112}" height="3" rx="1.5" fill="${theme.primary}"/><rect x="56" y="180" width="150" height="3" rx="1.5" fill="${theme.warm}"/>`);
+
+  const top = 206, bottom = keyword ? 1184 : 1214, step = (bottom - top) / count, pill = Math.min(34, step - 7);
+  const size = Math.min(24, step * 0.56), PILL = 612, PW = W - 56 - PILL;
+  const folder = (fx: number, cy: number, colour: string) => t.raw(`<path d="M${fx} ${cy - 10} q0 -3 3 -3 h8 l4 5 h12 q3 0 3 3 v14 q0 3 -3 3 h-24 q-3 0 -3 -3 z" fill="${colour}"/>`);
+  const file = (fx: number, cy: number, colour: string) => t.raw(`<path d="M${fx + 2} ${cy - 13} h13 l7 7 v19 h-20 z" fill="${colour}" opacity="0.9"/><path d="M${fx + 6} ${cy - 2} h11 M${fx + 6} ${cy + 4} h11" stroke="#fff" stroke-width="2"/>`);
+  /** A dotted leader to the label, and the label itself. */
+  const label = async (from: number, cy: number, text: string, fill: string, strong: boolean) => {
+    if (from < PILL - 24) t.raw(`<path d="M${from} ${cy} H${PILL - 12}" stroke="#c3c8d4" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`);
+    t.raw(`<rect x="${PILL}" y="${cy - pill / 2}" width="${PW}" height="${pill}" rx="${pill / 2}" fill="${fill}"/>`);
+    await t.words(text, strong ? 'display' : 'text', size * (strong ? 0.92 : 0.86), PILL + 18, cy - pill / 2, PW - 36, INK, { align: 'centre', middle: true, height: pill });
+  };
+  const name = async (nx: number, cy: number, text: string, strong: boolean) => {
+    const face = strong ? 'display' : 'text', width = PILL - 40 - nx;
+    await t.words(text, face, size * (strong ? 1.06 : 1), nx, cy - step / 2, width, INK, { height: step, middle: true });
+    const last = t.layers[t.layers.length - 1], m = await sharp(last.input as Buffer).metadata();
+    return nx + (m.width ?? 0) / S + 14;
+  };
+
+  let cy = top + step / 2;
+  folder(58, cy, theme.primary);
+  await label(await name(98, cy, who.company ?? who.name, true), cy, 'Start here', mix(theme.primary, '#ffffff', 0.16), true);
+  const branchAt = cards.map((_, i) => top + step / 2 + step * (1 + leaves.slice(0, i).reduce((n, l) => n + 1 + l.length, 0)));
+  const line = (path: string) => t.raw(`<path d="${path}" stroke="#aeb4c2" stroke-width="2" fill="none"/>`);
+  line(`M72 ${cy + 18} V${branchAt[branchAt.length - 1]}`);
   for (const [i, card] of cards.entries()) {
-    const y = y0 + i * step, x = 540;
-    t.raw(`<path d="M${cx + w} ${y} H${x}" stroke="${t.theme.warm}" stroke-width="2.5"/><circle cx="${cx + w}" cy="${y}" r="7" fill="${t.theme.warm}"/>`);
-    t.glass(x, y - step / 2 + 8, W - M - x, step - 16, 18);
-    await t.words(card.title!, 'display', 34, x + 26, y - step / 2 + 20, W - M - x - 50, WHITE, { height: 44 });
-    await t.words(card.rows!.slice(0, 2).join('  |  '), 'text', 23, x + 26, y + 10, W - M - x - 50, MIST, { height: 34 });
+    const [colour, strong, pale] = BRANCHES[i % BRANCHES.length];
+    cy = branchAt[i];
+    line(`M72 ${cy} H100`);
+    folder(106, cy, colour);
+    await label(await name(146, cy, card.title ?? '', true), cy, card.tag ?? '', strong, true);
+    if (leaves[i].length) line(`M120 ${cy + 16} V${cy + step * leaves[i].length}`);
+    for (const [j, row] of leaves[i].entries()) {
+      const at = cy + step * (j + 1), [head, ...rest] = row.split(':');
+      line(`M120 ${at} H148`);
+      file(154, at, colour);
+      const end = await name(190, at, head.trim(), false);
+      if (rest.length) await label(end, at, rest.join(':').trim(), pale, false);
+    }
   }
-  const layer = d.layer!;
-  await t.words([layer.title, (layer.steps ?? []).join('  \u2192  ')].filter(Boolean).join(':  '), 'text', 28, M, 1180, WIDE, t.theme.warm, { height: 40, align: 'centre' });
+
+  await t.words(d.layer?.title ?? '', 'text', 25, 56, bottom + 14, W - 112, SOFT, { height: 34, align: 'centre' });
+  if (keyword) await t.words(`Comment \u201C${keyword}\u201D and I\u2019ll send it.`, 'display', 44, 56, 1228, W - 112, mix(theme.warm, '#000000', 0.82), { height: 56, align: 'centre' });
+  t.raw(`<rect x="56" y="1294" width="${W - 112}" height="1.5" fill="#dfe2ea"/>`);
+  await t.words([who.company ?? who.name, who.site].filter(Boolean).join('    '), 'text', 22, 56, 1308, W - 112, SOFT, { height: 30, align: 'centre' });
+  return t.finish();
 }
 
 /** A post with no diagram: a ring of light and up to three points on glass. */
@@ -211,7 +257,9 @@ async function frame(t: Stage, who: Who) {
 
 /** One finished 4:5 page. */
 export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme) {
-  const t = stage(theme), d = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined;
+  const d = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined;
+  if (d?.type === 'system') return cheatsheet(copy, who, theme, d);
+  const t = stage(theme);
   t.glow(980, 40, 820, 620, theme.primary, 0.42);
   t.glow(0, 1330, 520, 380, theme.warm, 0.2);
   t.raw(`<rect width="${W}" height="10" fill="${t.gradient([[0, theme.primary], [1, theme.warm]], [0, 0, 1, 0])}"/>`);
@@ -230,9 +278,8 @@ export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme
     y += await t.words(first, 'display', big, M, y, WIDE, WHITE, { height: d ? 214 : 330, leading: 0.94 }) + 22;
     if (second) y += await t.words(second, 'display', d ? 76 : 88, M, y, WIDE, theme.warm, { height: d ? 110 : 210, leading: 0.96 }) + 22;
     const top = Math.max(y + 24, d ? 470 : 560);
-    if (d?.type === 'system') await machine(t, d, top);
-    else if (d) {
-      await SCENES[d.type](t, d.labels, top);
+    if (d) {
+      await SCENES[d.type as keyof typeof SCENES](t, d.labels, top);
       if (d.note) await t.words(d.note, 'text', 32, M, 1204, WIDE, second ? MIST : theme.warm, { height: 40, align: 'centre' });
     } else await points(t, copy.points ?? [], top);
   }

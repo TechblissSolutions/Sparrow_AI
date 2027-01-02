@@ -39,10 +39,10 @@ export function diagramOf(value: any): Diagram | undefined {
 /** A map of how the work fits together: cards of real parts, joined into one layer. */
 function systemOf(value: any): Diagram | undefined {
   const list = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).map((x) => clean(x, max)).filter(Boolean).slice(0, n);
-  const cards = (Array.isArray(value.cards) ? value.cards : []).map((c: any) => ({ title: clean(c?.title, 22), tag: clean(c?.tag, 14), rows: list(c?.rows, 4, 28) }))
+  const cards = (Array.isArray(value.cards) ? value.cards : []).map((c: any) => ({ title: clean(c?.title, 22), tag: clean(c?.tag, 40), rows: list(c?.rows, 4, 60) }))
     .filter((c: any) => c.title && c.rows.length >= 2).slice(0, 6);
   if (cards.length < 4) return;
-  return { type: 'system', labels: [], cards: cards.slice(0, cards.length - (cards.length % 2)), muted: clean(value.muted, 30), layer: { title: clean(value.layer?.title, 30), steps: list(value.layer?.steps, 5, 14) } };
+  return { type: 'system', labels: [], cards: cards.slice(0, cards.length - (cards.length % 2)), muted: clean(value.muted, 60), keyword: clean(value.keyword, 14).replace(/[^\p{L}\p{N}]/gu, '').toUpperCase(), layer: { title: clean(value.layer?.title, 80), steps: list(value.layer?.steps, 5, 14) } };
 }
 
 /** A readable brand colour for accents: pale brand colours would vanish on white. */
