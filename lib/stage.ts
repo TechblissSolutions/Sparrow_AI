@@ -40,29 +40,44 @@ function stage(theme: Theme) {
     const id = `r${n++}`;
     s.raw(`<radialGradient id="${id}"><stop offset="0" stop-color="${colour}" stop-opacity="${strength * 0.55}"/><stop offset="0.45" stop-color="${colour}" stop-opacity="${strength * 0.2}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`);
   };
-  /** A solid block seen from slightly above: the front face, the top and the right side. */
-  const block = (x: number, y: number, w: number, h: number, colour: string, d = 26, o: { lit?: boolean } = {}) => {
-    const k = d * 0.62;
-    if (o.lit) glow(x + w / 2, y + h / 2, w * 1.05, h * 0.9 + 70, colour, 0.55);
-    s.raw(`<ellipse cx="${x + w / 2 + d / 2}" cy="${y + h + 8}" rx="${w * 0.66}" ry="16" fill="#000" opacity="0.1"/>`);
-    s.raw(`<path d="M${x} ${y} L${x + d} ${y - k} H${x + w + d} L${x + w} ${y} Z" fill="${gradient([[0, mix(WHITE, colour, 0.5)], [1, mix(WHITE, colour, 0.22)]])}"/>`);
-    s.raw(`<path d="M${x + w} ${y} L${x + w + d} ${y - k} V${y + h - k} L${x + w} ${y + h} Z" fill="${mix(colour, '#000000', 0.82)}"/>`);
-    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${gradient([[0, mix(WHITE, colour, 0.16)], [1, colour]], [0, 0, 0.35, 1])}"/>`);
-    s.raw(`<path d="M${x} ${y + h} V${y} H${x + w}" stroke="#fff" stroke-opacity="0.65" stroke-width="2" fill="none"/>`);
+  /** A soft coloured light under a piece of glass, as if it passed through. */
+  const cast = (x: number, y: number, w: number, h: number, colour: string, opacity: number, blur = 16) => {
+    const id = `s${n++}`;
+    s.raw(`<filter id="${id}" x="-60%" y="-200%" width="220%" height="500%"><feGaussianBlur stdDeviation="${blur}"/></filter><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(h / 2, 30)}" fill="${colour}" opacity="${opacity}" filter="url(#${id})"/>`);
   };
-  /** A pale card with a fine edge. */
+  /** The shine on glass: a bright upper half, a streak of reflected light and a lit lower edge. */
+  const gloss = (x: number, y: number, w: number, h: number, r: number) => {
+    const top = Math.min(h * 0.42, 150);
+    s.raw(`<rect x="${x + 6}" y="${y + 5}" width="${w - 12}" height="${top}" rx="${Math.max(2, r - 5)}" fill="${gradient([[0, WHITE, 0.62], [1, WHITE, 0.04]])}"/>`);
+    const id = `c${n++}`;
+    s.raw(`<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#${id})"><path d="M${x + w * 0.56} ${y} h${w * 0.16} L${x + w * 0.3} ${y + h} h-${w * 0.16} Z" fill="#fff" opacity="0.1"/><path d="M${x + w * 0.76} ${y} h${w * 0.05} L${x + w * 0.5} ${y + h} h-${w * 0.05} Z" fill="#fff" opacity="0.14"/></g>`);
+    s.raw(`<rect x="${x + r}" y="${y + h - 7}" width="${Math.max(0, w - 2 * r)}" height="3.5" rx="1.75" fill="#fff" opacity="0.55"/>`);
+  };
+  /** A thick block of coloured crystal: rounded, with depth behind it and light inside it. */
+  const block = (x: number, y: number, w: number, h: number, colour: string, d = 26, o: { lit?: boolean } = {}) => {
+    const k = d * 0.62, r = Math.min(22, h / 4, w / 4);
+    if (o.lit) glow(x + w / 2, y + h / 2, w * 1.05, h * 0.9 + 70, colour, 0.55);
+    cast(x + 10, y + h - 12, w + d - 20, 30, colour, 0.5);
+    for (let i = d; i > 0; i -= 2) s.raw(`<rect x="${x + i}" y="${y - (k * i) / d}" width="${w}" height="${h}" rx="${r}" fill="${mix(colour, i > d - 4 ? WHITE : '#000000', i > d - 4 ? 0.45 : 0.84)}"/>`);
+    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${gradient([[0, mix(WHITE, colour, 0.42)], [0.45, colour], [0.8, mix(colour, '#000000', 0.9)], [1, mix(WHITE, colour, 0.25)]], [0, 0, 0.2, 1])}"/>`);
+    gloss(x, y, w, h, r);
+    s.raw(`<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${h - 3}" rx="${r - 1}" fill="none" stroke="${gradient([[0, WHITE, 0.95], [0.5, WHITE, 0.25], [1, WHITE, 0.75]], [0, 0, 1, 1])}" stroke-width="3"/>`);
+  };
+  /** A pane of clear glass, faintly tinted, with a bright rim. */
   const panel = (x: number, y: number, w: number, h: number, r = 22, edge = theme.primary) => {
-    s.raw(`<rect x="${x}" y="${y + 8}" width="${w}" height="${h}" rx="${r}" fill="${INK}" opacity="0.06"/>`);
-    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${mix(edge, WHITE, 0.08)}" stroke="${mix(edge, WHITE, 0.3)}" stroke-width="2"/>`);
+    cast(x + 14, y + h - 18, w - 28, 30, edge, 0.28, 13);
+    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${gradient([[0, WHITE], [0.5, mix(edge, WHITE, 0.1)], [1, mix(edge, WHITE, 0.24)]], [0, 0, 0.4, 1])}" stroke="${mix(edge, WHITE, 0.45)}" stroke-width="2.5"/>`);
+    s.raw(`<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${h - 8}" rx="${Math.max(2, r - 4)}" fill="none" stroke="#fff" stroke-width="3"/>`);
+    s.raw(`<rect x="${x + 10}" y="${y + 8}" width="${w - 20}" height="${Math.min(h * 0.36, 90)}" rx="${Math.max(2, r - 8)}" fill="${gradient([[0, WHITE, 0.95], [1, WHITE, 0]])}"/>`);
   };
   /** A glossy numbered bead. */
   const bead = async (cx: number, cy: number, r: number, colour: string, label: string) => {
     glow(cx, cy, r * 2.4, r * 2.4, colour, 0.5);
     const id = `b${n++}`;
-    s.raw(`<radialGradient id="${id}" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${mix(WHITE, colour, 0.65)}"/><stop offset="0.5" stop-color="${colour}"/><stop offset="1" stop-color="${mix(colour, '#000000', 0.82)}"/></radialGradient><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/>`);
+    s.raw(`<radialGradient id="${id}" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${mix(WHITE, colour, 0.65)}"/><stop offset="0.5" stop-color="${colour}"/><stop offset="1" stop-color="${mix(colour, '#000000', 0.82)}"/></radialGradient><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})" stroke="#fff" stroke-opacity="0.8" stroke-width="2.5"/><ellipse cx="${cx}" cy="${cy - r * 0.48}" rx="${r * 0.56}" ry="${r * 0.3}" fill="#fff" opacity="0.5"/>`);
     await s.words(label, 'display', r * 0.95, cx - r, cy - r, r * 2, NIGHT, { align: 'centre', middle: true, height: r * 2 });
   };
-  return { ...s, theme, deep, gradient, glow, block, panel, bead };
+  return { ...s, theme, deep, gradient, glow, cast, gloss, block, panel, bead };
 }
 
 const centre = { align: 'centre', middle: true } as const;
@@ -72,7 +87,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
   async stairs(t, labels, top) {
     const n = labels.length, d = 30, gap = 14, w = (WIDE - d - gap * (n - 1)) / n, base = 1076, tall = base - top - 150;
     for (const [i, label] of labels.entries()) {
-      const h = tall * (0.3 + (0.7 * i) / Math.max(1, n - 1)), x = M + i * (w + gap), y = base - h, last = i === n - 1;
+      const h = tall * (0.44 + (0.56 * i) / Math.max(1, n - 1)), x = M + i * (w + gap), y = base - h, last = i === n - 1;
       t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, ROYAL, 0.35 + (0.65 * i) / Math.max(1, n - 1)), d, { lit: last });
       await t.words(String(i + 1), 'display', n > 4 ? 76 : 104, x, base - 130, w, last ? NIGHT : WHITE, { align: 'centre' });
       await t.words(label, 'display', n > 3 ? 32 : 40, x + 4, y - 130, w - 8, last ? t.deep : INK, { height: 100, align: 'centre', middle: true, leading: 0.98 });
@@ -86,6 +101,8 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
       if (last) t.glow(cx, y + h / 2, rx * 1.5, h * 1.5, colour, 0.6);
       t.raw(`<path d="M${cx - rx} ${y} A${rx} ${ry} 0 0 0 ${cx + rx} ${y} L${cx + low} ${y + h} A${low} ${ry} 0 0 1 ${cx - low} ${y + h} Z" fill="${t.gradient([[0, mix(colour, '#000000', 0.82)], [0.32, colour], [0.5, mix(WHITE, colour, 0.22)], [1, mix(colour, '#000000', 0.8)]], [0, 0, 1, 0])}"/>`);
       t.raw(`<ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${mix(WHITE, colour, 0.28)}" stroke="#fff" stroke-opacity="0.6" stroke-width="2"/>`);
+      for (const [at, wide, o] of [[-0.74, 16, 0.5], [-0.66, 6, 0.35], [0.7, 10, 0.3]]) t.raw(`<path d="M${cx + rx * at} ${y + ry * 1.2} L${cx + low * at} ${y + h - 2}" stroke="#fff" stroke-width="${wide}" stroke-linecap="round" opacity="${o}"/>`);
+      t.raw(`<ellipse cx="${cx}" cy="${y}" rx="${rx * 0.86}" ry="${ry * 0.6}" fill="${mix(colour, WHITE, 0.75)}" opacity="0.65"/><path d="M${cx - low} ${y + h} A${low} ${ry} 0 0 0 ${cx + low} ${y + h}" stroke="#fff" stroke-width="3" opacity="0.7" fill="none"/>`);
       await t.words(labels[i], 'display', 50, cx - low + 20, y + ry * 0.6, 2 * low - 40, last ? NIGHT : WHITE, { ...centre, height: h - ry * 0.3 });
     }
   },
@@ -171,13 +188,13 @@ async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
   const top = 206, bottom = keyword ? 1044 : 1084, step = (bottom - top) / count, pill = Math.min(34, step - 7);
   const size = Math.min(24, step * 0.62), PILL = 612, PW = W - 56 - PILL;
   const badge = async (bx: number, cy: number, r: number, colour: string, text: string) => {
-    t.raw(`<circle cx="${bx}" cy="${cy}" r="${r}" fill="${colour}"/>`);
+    t.raw(`<circle cx="${bx}" cy="${cy + 3}" r="${r}" fill="${colour}" opacity="0.35"/><circle cx="${bx}" cy="${cy}" r="${r}" fill="${colour}"/><ellipse cx="${bx}" cy="${cy - r * 0.48}" rx="${r * 0.65}" ry="${r * 0.36}" fill="#fff" opacity="0.45"/>`);
     await t.words(text, 'display', r * 1.15, bx - r, cy - r, r * 2, WHITE, { ...centre, height: r * 2 });
   };
   /** A dotted leader to the label, and the label itself. */
   const label = async (from: number, cy: number, text: string, fill: string, strong: boolean) => {
     if (from < PILL - 24) t.raw(`<path d="M${from} ${cy} H${PILL - 12}" stroke="#c3c8d4" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`);
-    t.raw(`<rect x="${PILL}" y="${cy - pill / 2}" width="${PW}" height="${pill}" rx="${pill / 2}" fill="${fill}"/>`);
+    t.raw(`<rect x="${PILL + 3}" y="${cy - pill / 2 + 4}" width="${PW - 6}" height="${pill}" rx="${pill / 2}" fill="${fill}" opacity="0.5"/><rect x="${PILL}" y="${cy - pill / 2}" width="${PW}" height="${pill}" rx="${pill / 2}" fill="${fill}"/><rect x="${PILL + 10}" y="${cy - pill / 2 + 2}" width="${PW - 20}" height="${pill * 0.4}" rx="${pill * 0.2}" fill="#fff" opacity="${strong ? 0.6 : 0.5}"/><rect x="${PILL + 1}" y="${cy - pill / 2 + 1}" width="${PW - 2}" height="${pill - 2}" rx="${pill / 2}" fill="none" stroke="#fff" stroke-width="1.5"/>`);
     await t.words(text, strong ? 'display' : 'text', size * (strong ? 0.92 : 0.86), PILL + 18, cy - pill / 2, PW - 36, INK, { align: 'centre', middle: true, height: pill });
   };
   const name = async (nx: number, cy: number, text: string, strong: boolean) => {
