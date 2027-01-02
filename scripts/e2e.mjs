@@ -371,6 +371,15 @@ assert.equal(cleared.removed, before.length - left.length);
 assert.ok(left.every((p) => ['scheduled', 'scheduling'].includes(p.status)));
 ok('the calendar can be reset by day or entirely, keeping scheduled posts');
 }
+{
+const gone = await admin('clients', 'POST', { name: 'Delete Me Co' });
+await diy(`clients/${gone.id}`, 'DELETE', { confirm: 'Delete Me Co' }, 403);
+await admin(`clients/${gone.id}`, 'DELETE', { confirm: 'Wrong' }, 400);
+await admin(`clients/${gone.id}`, 'DELETE', { confirm: 'delete me co' });
+await admin(`clients/${gone.id}`, 'GET', undefined, 404);
+assert.ok(!(await admin('clients')).some((c) => c.id === gone.id));
+ok('only the admin can delete a client, and only by typing its name');
+}
 if (process.env.MOCK_REVIEW_FAIL) { assert.ok(calls.some((c) => c.body?.contents?.[0]?.parts?.[0]?.text?.includes('FIX THESE PROBLEMS')), 'redraw'); ok('a design that fails the check is redrawn once with the problems named'); }
 await sql.end();
 console.log(`\nAll ${n} checks passed`);

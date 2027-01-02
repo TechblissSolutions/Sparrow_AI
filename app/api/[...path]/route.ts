@@ -135,6 +135,19 @@ const routes: [string, RegExp, Handler][] = [
     return { ok: true };
   }],
 
+  // Removes the workspace with its posts, pictures, chats and logins. The name is sent back so that a slip cannot do it.
+  ['DELETE', /^clients\/(\d+)$/, async ({ user, body, ids: [id] }) => {
+    assertAdmin(user);
+    const c = await getClient(user, id);
+    if (str(body.confirm, 120).toLowerCase() !== c.name.trim().toLowerCase()) fail(400, 'Type the name exactly to delete it');
+    const [busy] = await db()`select 1 from posts where client_id = ${id} and status = 'scheduling'`;
+    if (busy) fail(409, 'A post is being scheduled right now. Try again in a minute.');
+    // A deleted subscriber must not keep being charged, so a failed cancel stops the delete.
+    if (c.sub_id && ['active', 'pending'].includes(c.sub_status)) await razorpay(`/subscriptions/${encodeURIComponent(c.sub_id)}/cancel`, { cancel_at_cycle_end: 0 });
+    await db()`delete from clients where id = ${id}`;
+    return { ok: true };
+  }],
+
   ['POST', /^clients\/(\d+)\/logins$/, async ({ user, body, ids: [id] }) => {
     assertAdmin(user);
     await getClient(user, id);

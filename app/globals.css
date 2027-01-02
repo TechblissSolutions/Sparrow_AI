@@ -346,3 +346,8 @@ dialog.viewer[open] { display:flex; }
 .viewer-stage { flex:1; min-height:0; overflow:auto; display:flex; padding:12px; }
 .viewer-stage img { margin:auto; flex:none; height:auto; max-width:none; border-radius:4px; cursor:zoom-in; }
 .viewer-stage img.zoomed { cursor:zoom-out; }
+
+.client-cell { display: flex; flex-direction: column; gap: 6px; }
+.client-cell > :first-child { flex: 1; }
+.client-cell > :first-child > a { display: block; height: 100%; box-sizing: border-box; }
+.client-delete { align-self: flex-end; font-size: 13px; padding: 4px 10px; color: #b42318; background: transparent; }

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { askText, notify } from './dialog';
 import Tilt from './Tilt';
 import { PricingAdmin } from './Billing';
 
@@ -10,6 +11,18 @@ export default function ClientList() {
   const [view, setView] = useState<'agency' | 'diy' | 'pricing'>('agency');
   const shown = clients?.filter((c) => c.mode === view);
   useEffect(() => { api('clients').then(setClients).catch((e) => setError(e.message)); }, []);
+  async function remove(c: any) {
+    const warning = `This permanently deletes ${c.name}: all posts, pictures, brand details and logins.`
+      + (c.scheduled ? ` ${c.scheduled} post(s) already scheduled in GoHighLevel or WordPress will still go out unless you remove them there.` : '')
+      + (c.mode === 'diy' ? ' Any paid subscription is cancelled at once.' : '');
+    const typed = await askText(`${warning} Type "${c.name}" to confirm.`, '', { title: 'Delete workspace', ok: 'Delete', danger: true });
+    if (typed === null) return;
+    try {
+      await api(`clients/${c.id}`, 'DELETE', { confirm: typed });
+      setClients((list) => list!.filter((x) => x.id !== c.id));
+      setError('');
+    } catch (e) { await notify((e as Error).message, 'Not deleted'); }
+  }
   return (
     <main className="wrap">
       <h1>Workspaces</h1>
@@ -33,13 +46,15 @@ export default function ClientList() {
       {error && <p className="error">{error}</p>}
       <div className="grid">
         {shown?.map((c) => (
-          <Tilt key={c.id} max={9}><a className="card client" href={`/admin/clients/${c.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+          <div key={c.id} className="client-cell"><Tilt max={9}><a className="card client" href={`/admin/clients/${c.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
             <h2>{(c.favicon || c.logo) && <img className="mark" src={`/api/media/${c.favicon || c.logo}`} alt="" />}{c.name}</h2><div className="muted">{c.website || 'No website yet'}</div>
             {c.mode === 'diy' && <div className="muted">{c.credits} credits · subscription {c.sub_status}</div>}
             <div style={{ marginTop: 10 }}>
               <span className="tag review">{c.in_review} to review</span><span className="tag changes">{c.changes} changes asked</span><span className="tag scheduled">{c.scheduled} scheduled</span>
             </div>
           </a></Tilt>
+            <button type="button" className="client-delete" onClick={() => remove(c)} aria-label={`Delete ${c.name}`}>Delete</button>
+          </div>
         ))}
       </div>
       {shown && !shown.length && <p className="muted">{view === 'agency' ? 'Add your first client to begin.' : 'People who sign up on their own appear here.'}</p>}
