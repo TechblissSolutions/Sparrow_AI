@@ -18,6 +18,15 @@ export async function publicUrl(input: string) {
   return u;
 }
 
+/** What the page says about itself in its title and descriptions. Sites built with JavaScript often say nothing else here. */
+export function headText(html: string) {
+  const found = [html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? ''];
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    if (/\b(name|property)\s*=\s*["'](og:|twitter:)?(description|title|site_name)["']/i.test(tag)) found.push(tag.match(/\bcontent\s*=\s*(["'])([\s\S]*?)\1/i)?.[2] ?? '');
+  }
+  return [...new Set(found.map((t) => t.trim()).filter(Boolean))].join('. ');
+}
+
 export async function readWebsite(input: string) {
   let url = await publicUrl(input);
   for (let hop = 0; hop < 4; hop++) {
@@ -26,11 +35,11 @@ export async function readWebsite(input: string) {
     if (res.status >= 300 && res.status < 400 && next) { url = await publicUrl(new URL(next, url).href); continue; }
     if (!res.ok) fail(422, `The website returned ${res.status}`);
     const html = (await res.text()).slice(0, 600000);
-    const text = html.replace(/<(script|style|svg|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 18000);
+    const body = html.replace(/<(script|style|svg|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
+    const text = `${headText(html)} ${body}`.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 18000);
     const colours = [...new Set((html.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((c) => c.toUpperCase()))]
       .filter((c) => !['#FFFFFF', '#000000'].includes(c)).slice(0, 4);
-    if (text.length < 200) fail(422, 'Not enough readable text on that page. Add the business summary by hand.');
+    if (text.length < 120) fail(422, 'Not enough readable text on that page. Add the business summary by hand.');
     return { url: url.href, text, colours };
   }
   return fail(422, 'Too many redirects');

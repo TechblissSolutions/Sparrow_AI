@@ -372,7 +372,7 @@ function Business({ data, admin, run, busy }: Props) {
       {admin && (
         <form className="card" onSubmit={(e) => { e.preventDefault(); const f = field(e.currentTarget); run('Analysing the business', () => api(`clients/${c.id}/analyse`, 'POST', f)); }}>
           <h2>Analyse the business</h2>
-          <label>Business summary (optional if the website says enough)<textarea name="summary" defaultValue={p.summary} /></label>
+          <label>Business summary (optional if the website says enough)<textarea name="summary" defaultValue={/\[placeholder\]/i.test(p.summary ?? '') ? '' : p.summary} /></label>
           <button className="primary" disabled={busy}>Read website and build keywords</button>
         </form>
       )}

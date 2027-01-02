@@ -152,12 +152,13 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^clients\/(\d+)\/analyse$/, async ({ user, body, ids: [id] }) => {
     const c = await getClient(user, id);
     assertManage(user, c);
-    const summary = str(body.summary, 4000);
+    // An earlier failed reading must not be fed back in as the business's own description.
+    const summary = str(body.summary, 4000).replace(/\[placeholder\]/gi, '').trim();
     const site = c.website ? await readWebsite(c.website).catch((e) => { if (!summary) throw e; return null; }) : null;
     if (!site && !summary) fail(400, 'Add a website or a business summary first');
     return charge(c, 'analyse', 'Business analysis', async () => {
     const out = await analyseBusiness(c.website, site?.text ?? '', summary);
-    if (!out.profile?.summary || !Array.isArray(out.keywords)) incomplete();
+    if (!out.profile?.summary || /\[placeholder\]/i.test(out.profile.summary) || !Array.isArray(out.keywords)) incomplete();
     const trends = await trendSearch(`${out.profile.market} latest news`);
     await db()`update clients set profile = ${db().json(out.profile as any)}, keywords = ${db().json(out.keywords as any)},
       trends = ${db().json(trends)}, brand = ${db().json({ ...c.brand, colours: c.brand.colours?.length ? c.brand.colours : site?.colours ?? [], ...(site ? await findBrandMarks(id, site.url, c.name) : {}) })} where id = ${id}`;
