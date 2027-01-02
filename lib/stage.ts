@@ -8,19 +8,21 @@ import { clean, diagramOf, sheet, type Who } from './poster';
 export type Theme = { primary: string; warm: string; tagline: string };
 
 const W = 1080, H = 1350, S = 2, M = 72, WIDE = W - 2 * M;
-const NIGHT = '#050a18', WHITE = '#ffffff', INK = '#12395f', SOFT = '#46668a', ROYAL = '#0a63b8';
+const NIGHT = '#050a18', WHITE = '#ffffff', INK = '#12395f', SOFT = '#46668a';
 
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** k of colour a over colour b. */
 const mix = (a: string, b: string, k: number) => `#${rgb(a).map((v, i) => Math.round(v * k + rgb(b)[i] * (1 - k)).toString(16).padStart(2, '0')).join('')}`;
 
 type Stage = ReturnType<typeof stage>;
+/** The deeper shade a solid object takes, so it reads as dense coloured glass and not a pale tint. */
+const solid = (colour: string) => (rgb(colour)[0] > rgb(colour)[2] ? mix(colour, '#ff6a00', 0.45) : mix(colour, '#0462d0', 0.45));
 /** The light a crystal of this colour throws back: gold from the warm colours, cyan from the cool ones. */
-const spark = (colour: string) => (rgb(colour)[0] > rgb(colour)[2] ? '#ffe45c' : '#5ff0ff');
-/** The same hue at full strength, so a logo colour stays bright on screen. */
+const spark = (colour: string) => (rgb(colour)[0] > rgb(colour)[2] ? '#fcbc4c' : '#54acec');
+/** A colour that is already strong stays exactly as the brand has it; a dull one is lifted to full strength. */
 function vivid(hex: string, light: number) {
   const [r, g, b] = rgb(hex).map((v) => v / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-  if (!d) return hex;
+  if (!d || (d / (1 - Math.abs(max + Math.min(r, g, b) - 1)) >= 0.85 && Math.abs(max + Math.min(r, g, b) - 0.9) <= 0.2)) return hex;
   const h = ((max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4) + 6) % 6;
   const chroma = 1 - Math.abs(2 * light - 1), x = chroma * (1 - Math.abs((h % 2) - 1)), m = light - chroma / 2;
   const [cr, cg, cb] = [[chroma, x, 0], [x, chroma, 0], [0, chroma, x], [0, x, chroma], [x, 0, chroma], [chroma, 0, x]][Math.floor(h)];
@@ -60,7 +62,7 @@ function stage(theme: Theme) {
     for (const [rx, ry, o] of [[380, 52, 0.75], [470, 70, 0.5], [570, 94, 0.3]]) s.raw(`<ellipse cx="${W / 2}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${spark(theme.primary)}" stroke-width="4" opacity="${o}"/>`);
     for (const side of [-1, 1]) for (const [at, out] of [[60, 190], [190, 400], [330, 600]]) {
       const x = W / 2 + side * at, ex = W / 2 + side * out, d = `M${x} ${cy - 30} V${cy + 2} L${ex} ${cy + 52}`;
-      s.raw(`<path d="${d}" fill="none" stroke="${theme.warm}" stroke-width="7" opacity="0.28"/><path d="${d}" fill="none" stroke="#ffd34d" stroke-width="2.5" opacity="0.95"/><circle cx="${ex}" cy="${cy + 52}" r="6" fill="#ffd34d"/>`);
+      s.raw(`<path d="${d}" fill="none" stroke="${theme.warm}" stroke-width="7" opacity="0.28"/><path d="${d}" fill="none" stroke="#fcbc4c" stroke-width="2.5" opacity="0.95"/><circle cx="${ex}" cy="${cy + 52}" r="6" fill="#fcbc4c"/>`);
     }
   };
   /** A soft coloured light under a piece of glass, as if it passed through. */
@@ -71,7 +73,7 @@ function stage(theme: Theme) {
   /** The shine on glass: a bright upper half, a streak of reflected light and a lit lower edge. */
   const gloss = (x: number, y: number, w: number, h: number, r: number) => {
     const top = Math.min(h * 0.42, 150);
-    s.raw(`<rect x="${x + 6}" y="${y + 5}" width="${w - 12}" height="${top}" rx="${Math.max(2, r - 5)}" fill="${gradient([[0, WHITE, 0.62], [1, WHITE, 0.04]])}"/>`);
+    s.raw(`<rect x="${x + 6}" y="${y + 5}" width="${w - 12}" height="${top}" rx="${Math.max(2, r - 5)}" fill="${gradient([[0, WHITE, 0.36], [1, WHITE, 0]])}"/>`);
     const id = `c${n++}`;
     s.raw(`<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#${id})"><path d="M${x + w * 0.56} ${y} h${w * 0.16} L${x + w * 0.3} ${y + h} h-${w * 0.16} Z" fill="#fff" opacity="0.1"/><path d="M${x + w * 0.76} ${y} h${w * 0.05} L${x + w * 0.5} ${y + h} h-${w * 0.05} Z" fill="#fff" opacity="0.14"/></g>`);
     s.raw(`<rect x="${x + r}" y="${y + h - 7}" width="${Math.max(0, w - 2 * r)}" height="3.5" rx="1.75" fill="#fff" opacity="0.55"/>`);
@@ -83,7 +85,8 @@ function stage(theme: Theme) {
     cast(x + 10, y + h - 12, w + d - 20, 30, colour, 0.5);
     for (let i = d; i > 0; i -= 2) s.raw(`<rect x="${x + i}" y="${y - (k * i) / d}" width="${w}" height="${h}" rx="${r}" fill="${mix(colour, i > d - 4 ? WHITE : '#000000', i > d - 4 ? 0.45 : 0.84)}"/>`);
     const light = spark(colour);
-    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${gradient([[0, mix(light, colour, 0.75)], [0.4, colour], [0.72, mix(colour, '#000000', 0.88)], [1, mix(light, colour, 0.7)]], [0, 0, 0.35, 1])}"/>`);
+    colour = solid(colour);
+    s.raw(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${gradient([[0, mix(light, colour, 0.35)], [0.28, colour], [0.75, mix(colour, '#000000', 0.9)], [1, mix(light, colour, 0.45)]], [0, 0, 0.35, 1])}"/>`);
     gloss(x, y, w, h, r);
     halo(x, y, w, h, r, light);
     s.raw(`<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${h - 3}" rx="${r - 1}" fill="none" stroke="${gradient([[0, WHITE], [0.5, WHITE, 0.35], [1, WHITE, 0.9]], [0, 0, 1, 1])}" stroke-width="3.5"/>`);
@@ -114,7 +117,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     const n = labels.length, d = 30, gap = 14, w = (WIDE - d - gap * (n - 1)) / n, base = 1076, tall = base - top - 150;
     for (const [i, label] of labels.entries()) {
       const h = tall * (0.44 + (0.56 * i) / Math.max(1, n - 1)), x = M + i * (w + gap), y = base - h, last = i === n - 1;
-      t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, spark(t.theme.primary), 1 - (0.22 * (n - 1 - i)) / Math.max(1, n - 1)), d, { lit: last });
+      t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, spark(t.theme.primary), 1 - (0.15 * (n - 1 - i)) / Math.max(1, n - 1)), d, { lit: last });
       await t.words(String(i + 1), 'display', n > 4 ? 76 : 104, x, base - 130, w, last ? NIGHT : WHITE, { align: 'centre' });
       await t.words(label, 'display', n > 3 ? 32 : 40, x + 4, y - 130, w - 8, last ? t.deep : INK, { height: 100, align: 'centre', middle: true, leading: 0.98 });
     }
@@ -123,7 +126,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     const n = labels.length, gap = 30, h = Math.min(132, (1008 - top - gap * (n - 1)) / n), cx = W / 2;
     for (let i = n - 1; i >= 0; i--) {
       const y = top + 36 + i * (h + gap), rx = 440 - i * (220 / Math.max(1, n - 1)), low = rx - 34, ry = rx * 0.085, last = i === n - 1;
-      const colour = last ? t.theme.warm : mix(t.theme.primary, ROYAL, 1 - (0.5 * i) / Math.max(1, n - 1));
+      const colour = last ? solid(t.theme.warm) : mix(t.theme.primary, '#046cd4', 1 - (0.6 * i) / Math.max(1, n - 1));
       if (last) t.glow(cx, y + h / 2, rx * 1.5, h * 1.5, colour, 0.6);
       t.raw(`<path d="M${cx - rx} ${y} A${rx} ${ry} 0 0 0 ${cx + rx} ${y} L${cx + low} ${y + h} A${low} ${ry} 0 0 1 ${cx - low} ${y + h} Z" fill="${t.gradient([[0, mix(colour, '#000000', 0.82)], [0.32, colour], [0.5, mix(WHITE, colour, 0.22)], [1, mix(colour, '#000000', 0.8)]], [0, 0, 1, 0])}"/>`);
       t.raw(`<ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${mix(WHITE, colour, 0.28)}" stroke="#fff" stroke-opacity="0.6" stroke-width="2"/>`);
@@ -210,7 +213,7 @@ async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
     t.layers.push({ input: logo, left: x * S, top: Math.round(102 * S - (m.height ?? 0) / 2) });
     x += Math.round((m.width ?? 0) / S) + 26;
   }
-  await t.words(clean(copy.headline, 60), 'display', 58, x, 48, W - 56 - x, ROYAL, { height: 78, middle: true });
+  await t.words(clean(copy.headline, 60), 'display', 58, x, 48, W - 56 - x, theme.primary, { height: 78, middle: true });
   await t.words(clean(d.muted, 60), 'text', 27, x, 132, W - 56 - x, SOFT, { height: 36 });
   t.raw(`<rect x="56" y="180" width="${W - 112}" height="3" rx="1.5" fill="${theme.primary}"/><rect x="56" y="180" width="150" height="3" rx="1.5" fill="${theme.warm}"/>`);
 
@@ -280,7 +283,7 @@ async function points(t: Stage, list: string[], top: number) {
 
 /** The brand's footer, the same on every post: its partner icons on white, then the contact bar in its own colours. */
 async function brandFooter(t: Pick<Stage, 'raw' | 'words' | 'layers'>, who: Who, theme: Theme) {
-  t.raw(`<rect x="0" y="1128" width="${W}" height="${H - 1128}" fill="${WHITE}"/><linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="${theme.primary}"/><stop offset="0.6" stop-color="${mix(theme.primary, '#000000', 0.8)}"/><stop offset="1" stop-color="${theme.primary}"/></linearGradient><rect x="0" y="1250" width="${W}" height="100" fill="url(#bar)"/><rect x="0" y="1246" width="${W}" height="6" fill="${theme.warm}"/>`);
+  t.raw(`<rect x="0" y="1128" width="${W}" height="${H - 1128}" fill="${WHITE}"/><linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="${theme.primary}"/><stop offset="0.6" stop-color="${mix(theme.primary, '#000000', 0.85)}"/><stop offset="1" stop-color="${theme.primary}"/></linearGradient><rect x="0" y="1250" width="${W}" height="100" fill="url(#bar)"/><rect x="0" y="1246" width="${W}" height="6" fill="${theme.warm}"/>`);
   /** A picture centred in a box, as large as it fits. */
   const place = async (file: Buffer, cx: number, cy: number, width: number, height: number) => {
     // Multiplied, so a logo saved on white sits on the page without a white box.
@@ -345,18 +348,18 @@ export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme
   for (const [x, y, r, warm] of [[70, 110, 20, 1], [1048, 214, 17, 0], [962, 96, 13, 1], [34, 560, 15, 0], [1046, 640, 17, 1], [30, 950, 20, 1], [1046, 980, 22, 0], [1036, 420, 11, 0]]) t.sparkle(x, y, r, warm ? theme.warm : theme.primary);
   t.raw(`<rect width="${W}" height="10" fill="${t.gradient([[0, theme.primary], [1, theme.warm]], [0, 0, 1, 0])}"/>`);
 
-  // The headline in white, its answer in the warm colour beneath it.
+  // As on the brand's own creatives: a big headline in the warm colour, the line under it in the primary.
   let first = clean(copy.headline, 90), second = clean(d?.muted || copy.subline, 90);
   if (look === 'hottake') [first, second] = [clean(copy.headline, 90), ''];
   let y = 196;
   if (look === 'hottake') {
     await t.words(clean(copy.subline, 40) || 'Unpopular opinion:', 'text', 42, M, y, WIDE, t.deep, { height: 60 });
     y += 90;
-    await t.words(first, 'display', 164, M, y, WIDE, ROYAL, { height: 750, leading: 0.94, middle: true });
+    await t.words(first, 'display', 164, M, y, WIDE, t.theme.warm, { height: 750, leading: 0.94, middle: true });
   } else {
     const big = d ? 100 : 108;
-    y += await t.words(first, 'display', big, M, y, WIDE, ROYAL, { height: d ? 214 : 262, leading: 0.94 }) + 22;
-    if (second) y += await t.words(second, 'display', d ? 70 : 72, M, y, WIDE, t.deep, { height: d ? 110 : 160, leading: 0.96 }) + 22;
+    y += await t.words(first, 'display', big, M, y, WIDE, t.theme.warm, { height: d ? 214 : 262, leading: 0.94 }) + 22;
+    if (second) y += await t.words(second, 'display', d ? 70 : 72, M, y, WIDE, theme.primary, { height: d ? 110 : 160, leading: 0.96 }) + 22;
     const top = Math.max(y + 24, d ? 450 : 500);
     if (d) {
       await SCENES[d.type as keyof typeof SCENES](t, d.labels, top);
