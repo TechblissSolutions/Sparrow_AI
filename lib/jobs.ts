@@ -4,6 +4,7 @@ import { lookOf } from './looks';
 import { artPrompt, type Copy, industry, outdoors, direction, tradeOf, craft } from './artwork';
 import { ensureGuide } from './guide';
 import { brandColours } from './palette';
+import { contactLine } from './frame';
 import { drawPoster } from './poster';
 import { reviewDesign } from './review';
 import { aspectFor, checks, planWeek, shortServices, writeBlog, writeVersions } from './content';
@@ -82,6 +83,10 @@ async function signer(client: any) {
     brand: await media(client.brand.logo || client.brand.favicon),
     marks: (await Promise.all([...(client.brand.corners?.left ?? []), ...(client.brand.corners?.right ?? [])].map(media))).filter((m): m is Buffer => Boolean(m)),
     company,
+    // The brand's own footer: its uploaded strip of partner icons, then how to reach it.
+    strip: await media(client.brand.footer_strip),
+    contacts: (['web', 'phone', 'email'] as const).map((k) => Object.fromEntries(contactLine(client))[k]).filter(Boolean),
+    services: (client.brand.services ?? []) as string[],
     site: String(client.website ?? '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, ''),
   };
 }

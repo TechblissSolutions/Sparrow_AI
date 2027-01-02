@@ -95,7 +95,7 @@ export function sheet(bg: string) {
 }
 type Sheet = ReturnType<typeof sheet>;
 
-export type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string; second?: string; company?: string; theme?: Theme };
+export type Who = { name: string; title: string; photo?: Buffer; logo?: Buffer; brand?: Buffer; marks?: Buffer[]; site: string; second?: string; company?: string; theme?: Theme; strip?: Buffer; contacts?: string[]; services?: string[] };
 
 /** The signature: the person's photo (or the logo) with name and title. */
 async function signature(s: Sheet, who: Who, y: number, accent: string, dark: boolean) {
@@ -326,7 +326,8 @@ async function fit(page: Buffer, aspect: string, bg: string) {
 
 /** One finished post at the asked shape. The layout is 4:5; other shapes centre it on the same background. */
 export async function drawPoster(look: string, copy: Copy, who: Who, colour: string, aspect: string) {
-  if (who.theme) return fit(await drawStage(look, copy, who, who.theme), aspect, '#050a18');
+  // A framed technology post is always 4:5, the feed's tallest shape, so it is never padded with bars.
+  if (who.theme) return fit(await drawStage(look, copy, who, who.theme), '4:5', '#ffffff');
   const accent = accentOf(colour), found = look === 'sketch' || look === 'map' ? diagramOf(copy.diagram) : undefined, d = found;
   const dark = look === 'hottake', bg = dark ? NIGHT : d?.type === 'system' ? DEEP : PAPER;
   const s = sheet(bg);

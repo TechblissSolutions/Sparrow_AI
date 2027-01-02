@@ -59,7 +59,7 @@ const centre = { align: 'centre', middle: true } as const;
 /** The object for each kind of diagram, standing between `top` and 1200. */
 const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: string[], top: number) => Promise<void>> = {
   async stairs(t, labels, top) {
-    const n = labels.length, d = 30, gap = 14, w = (WIDE - d - gap * (n - 1)) / n, base = 1180, tall = base - top - 150;
+    const n = labels.length, d = 30, gap = 14, w = (WIDE - d - gap * (n - 1)) / n, base = 1076, tall = base - top - 150;
     for (const [i, label] of labels.entries()) {
       const h = tall * (0.3 + (0.7 * i) / Math.max(1, n - 1)), x = M + i * (w + gap), y = base - h, last = i === n - 1;
       t.block(x, y, w, h, last ? t.theme.warm : mix(t.theme.primary, '#14224a', 0.35 + (0.65 * i) / Math.max(1, n - 1)), d, { lit: last });
@@ -68,7 +68,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     }
   },
   async funnel(t, labels, top) {
-    const n = labels.length, gap = 30, h = Math.min(132, (1150 - top - gap * (n - 1)) / n), cx = W / 2;
+    const n = labels.length, gap = 30, h = Math.min(132, (1060 - top - gap * (n - 1)) / n), cx = W / 2;
     for (let i = n - 1; i >= 0; i--) {
       const y = top + 36 + i * (h + gap), rx = 440 - i * (220 / Math.max(1, n - 1)), low = rx - 34, ry = rx * 0.085, last = i === n - 1;
       const colour = last ? t.theme.warm : mix(t.theme.primary, '#14224a', 0.45 + (0.55 * i) / Math.max(1, n - 1));
@@ -81,18 +81,18 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
   async leak(t, [inflow, ...leaks], top) {
     t.block(M, top + 24, WIDE - 30, 120, t.theme.primary, 30, { lit: true });
     await t.words(inflow, 'display', 58, M + 30, top + 24, WIDE - 90, WHITE, { ...centre, height: 120 });
-    const first = top + 200, step = Math.min(132, (1190 - first) / 3);
+    const first = top + 200, step = Math.min(132, (1090 - first) / 3);
     t.raw(`<rect x="${M + 45}" y="${top + 144}" width="10" height="${first + 2 * step + 50 - top - 144}" rx="5" fill="${t.gradient([[0, t.theme.primary], [1, t.theme.warm]])}"/>`);
     for (let i = 0; i < 3; i++) {
-      const y = first + i * step, x = M + 140;
-      t.raw(`<path d="M${M + 50} ${y + 56} H${x}" stroke="${t.theme.warm}" stroke-width="5" stroke-dasharray="4 12" stroke-linecap="round"/>`);
+      const y = first + i * step, x = M + 140, mid = y + (step - 22) / 2;
+      t.raw(`<path d="M${M + 50} ${mid} H${x}" stroke="${t.theme.warm}" stroke-width="5" stroke-dasharray="4 12" stroke-linecap="round"/>`);
       t.panel(x, y, WIDE - 140, step - 22, 22, t.theme.warm);
-      await t.bead(M + 50, y + 56, 30, t.theme.warm, '!');
+      await t.bead(M + 50, mid, 30, t.theme.warm, '!');
       await t.words(leaks[i] ?? '', 'display', 44, x + 36, y, WIDE - 210, INK, { height: step - 22, middle: true });
     }
   },
   async versus(t, [a, b, ...rest], top) {
-    const w = 440, y = top + 20, h = 1180 - y;
+    const w = 440, y = top + 20, h = 1076 - y;
     for (const side of [0, 1]) {
       const good = side === 1, x = good ? M + w + 56 : M, up = good ? 0 : 38;
       if (good) { t.glow(x + w / 2, y + h / 2, w, h * 0.7, t.theme.primary, 0.65); t.block(x, y, w - 26, h, mix(t.theme.primary, '#14224a', 0.85), 26); }
@@ -109,7 +109,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
   },
   async matrix(t, [xAxis, yAxis, tl, tr, bl, br], top) {
     await t.words(`\u2191 ${yAxis}`, 'text', 30, M, top - 6, WIDE, SOFT, { height: 40 });
-    const w = 444, h = Math.min(270, (1112 - top - 72) / 2), y = top + 46;
+    const w = 444, h = Math.min(270, (1020 - top - 72) / 2), y = top + 46;
     for (const [i, label] of [tl, tr, bl, br].entries()) {
       const x = M + (i % 2) * (w + 36), yy = y + Math.floor(i / 2) * (h + 30);
       if (i === 1) t.block(x, yy, w - 24, h, t.theme.warm, 24, { lit: true });
@@ -122,7 +122,7 @@ const SCENES: Record<Exclude<Diagram['type'], 'system'>, (t: Stage, labels: stri
     t.block(M, top + 30, WIDE - 30, 190, t.theme.warm, 30, { lit: true });
     await t.words(result, 'display', 80, M + 30, top + 30, WIDE - 90, NIGHT, { ...centre, height: 190 });
     t.raw(`<path d="M505 ${top + 252} h70 M505 ${top + 282} h70" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>`);
-    const y = top + 320, h = Math.min(150, (1180 - y - 50) / 2);
+    const y = top + 320, h = Math.min(150, (1076 - y - 50) / 2);
     for (const [row, pair] of [[t1, t2], [b1, b2]].entries()) {
       const yy = y + row * (h + 52);
       for (const [i, label] of pair.entries()) {
@@ -157,8 +157,8 @@ async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
   await t.words(clean(d.muted, 60), 'text', 27, x, 132, W - 56 - x, SOFT, { height: 36 });
   t.raw(`<rect x="56" y="180" width="${W - 112}" height="3" rx="1.5" fill="${theme.primary}"/><rect x="56" y="180" width="150" height="3" rx="1.5" fill="${theme.warm}"/>`);
 
-  const top = 206, bottom = keyword ? 1184 : 1214, step = (bottom - top) / count, pill = Math.min(34, step - 7);
-  const size = Math.min(24, step * 0.56), PILL = 612, PW = W - 56 - PILL;
+  const top = 206, bottom = keyword ? 1044 : 1084, step = (bottom - top) / count, pill = Math.min(34, step - 7);
+  const size = Math.min(24, step * 0.62), PILL = 612, PW = W - 56 - PILL;
   const badge = async (bx: number, cy: number, r: number, colour: string, text: string) => {
     t.raw(`<circle cx="${bx}" cy="${cy}" r="${r}" fill="${colour}"/>`);
     await t.words(text, 'display', r * 1.15, bx - r, cy - r, r * 2, WHITE, { ...centre, height: r * 2 });
@@ -198,17 +198,16 @@ async function cheatsheet(copy: Copy, who: Who, theme: Theme, d: Diagram) {
     }
   }
 
-  await t.words(d.layer?.title ?? '', 'text', 25, 56, bottom + 14, W - 112, SOFT, { height: 34, align: 'centre' });
-  if (keyword) await t.words(`Comment \u201C${keyword}\u201D and I\u2019ll send it.`, 'display', 44, 56, 1228, W - 112, mix(theme.warm, '#000000', 0.82), { height: 56, align: 'centre' });
-  t.raw(`<rect x="56" y="1294" width="${W - 112}" height="1.5" fill="#dfe2ea"/>`);
-  await t.words([who.company ?? who.name, who.site].filter(Boolean).join('    '), 'text', 22, 56, 1308, W - 112, SOFT, { height: 30, align: 'centre' });
+  await t.words(d.layer?.title ?? '', 'text', 25, 56, bottom + 8, W - 112, SOFT, { height: 34, align: 'centre' });
+  if (keyword) await t.words(`Comment \u201C${keyword}\u201D and I\u2019ll send it.`, 'display', 44, 56, bottom + 40, W - 112, mix(theme.warm, '#000000', 0.82), { height: 56, align: 'centre' });
+  await brandFooter(t, who, theme);
   return t.finish();
 }
 
 /** A post with no diagram: a ring of light and up to three points on glass. */
 async function points(t: Stage, list: string[], top: number) {
-  const rows = list.slice(0, 3), h = 120, gap = 22, y = 1190 - rows.length * (h + gap);
-  const cx = 780, cy = Math.max(top + 150, (top + y) / 2), r = Math.min(170, (y - top) / 2 - 10);
+  const rows = list.slice(0, 3), h = 108, gap = 16, y = 1106 - rows.length * (h + gap);
+  const cx = 780, cy = (top + y) / 2, r = Math.min(170, (y - top) / 2 - 24);
   if (r > 70) {
     t.glow(cx, cy, r * 2.6, r * 2.2, t.theme.warm, 0.42);
     t.raw(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${t.gradient([[0, t.theme.warm], [0.55, mix(WHITE, t.theme.warm, 0.3)], [1, t.theme.primary]], [0, 0, 1, 1])}" stroke-width="${r * 0.24}"/>`);
@@ -222,22 +221,38 @@ async function points(t: Stage, list: string[], top: number) {
   }
 }
 
-/** The logo and name across the top, and who it is from along the bottom. */
+/** The brand's footer, the same on every post: its partner icons and services, then how to reach it. */
+async function brandFooter(t: Pick<Stage, 'raw' | 'words' | 'layers'>, who: Who, theme: Theme) {
+  t.raw(`<rect x="${M}" y="1138" width="${WIDE}" height="2" fill="${INK}" opacity="0.12"/><rect x="${M}" y="1138" width="150" height="3" fill="${theme.warm}"/>`);
+  /** A picture centred in a box, as large as it fits. */
+  const place = async (file: Buffer, cx: number, cy: number, width: number, height: number) => {
+    // Multiplied, so a logo saved on white sits on the page without a white box.
+    const png = await sharp(file).trim().resize({ width: width * S, height: height * S, fit: 'inside' }).png().toBuffer();
+    const m = await sharp(png).metadata();
+    t.layers.push({ input: png, blend: 'multiply', left: Math.round(cx * S - (m.width ?? 0) / 2), top: Math.round(cy * S - (m.height ?? 0) / 2) });
+  };
+  if (who.strip) await place(who.strip, W / 2, 1218, WIDE, 132);
+  else {
+    const marks = (who.marks ?? []).slice(0, 8), gap = 78;
+    for (const [i, mark] of marks.entries()) await place(mark, W / 2 + (i - (marks.length - 1) / 2) * gap, 1194, 48, 48);
+    await t.words((who.services ?? []).slice(0, 4).join('    |    '), 'display', 26, M, marks.length ? 1236 : 1200, WIDE, INK, { height: 36, align: 'centre' });
+  }
+  await t.words((who.contacts?.length ? who.contacts : [who.site]).join('    |    '), 'text', 26, M, 1296, WIDE, INK, { height: 36, align: 'centre' });
+}
+
+/** The logo and name across the top, and the brand's footer along the bottom. */
 async function frame(t: Stage, who: Who) {
   let x = M;
   if (who.brand) {
-    const box = 84;
-    const logo = await sharp(who.brand).resize({ width: (box - 16) * S, height: (box - 16) * S, fit: 'inside' }).png().toBuffer();
+    const logo = await sharp(who.brand).trim().resize({ width: 260 * S, height: 116 * S, fit: 'inside' }).png().toBuffer();
     const m = await sharp(logo).metadata();
-    t.layers.push({ input: logo, left: Math.round((M + box / 2) * S - (m.width ?? 0) / 2), top: Math.round((56 + box / 2) * S - (m.height ?? 0) / 2) });
-    x += box + 24;
+    t.layers.push({ input: logo, left: M * S, top: Math.round(100 * S - (m.height ?? 0) / 2) });
+    x += Math.round((m.width ?? 0) / S) + 26;
   }
-  await t.words(who.company ?? who.name, 'display', 38, x, 62, 700, INK, { height: 46 });
-  await t.words(t.theme.tagline, 'text', 24, x, 110, 700, t.deep, { height: 30 });
+  await t.words(who.company ?? who.name, 'display', 46, x, 56, W - M - x, INK, { height: 56 });
   const from = who.photo || (who.company && who.name !== who.company) ? [who.name, who.title].filter(Boolean).join(', ') : '';
-  t.raw(`<rect x="${M}" y="1250" width="${WIDE}" height="1.5" fill="${INK}" opacity="0.14"/>`);
-  await t.words(from || who.site, 'text', 28, M, 1274, from ? 640 : WIDE, INK, { height: 40, align: from ? 'left' : 'centre' });
-  if (from) await t.words(who.site, 'text', 26, 760, 1276, 248, SOFT, { height: 38 });
+  await t.words(from || t.theme.tagline, 'text', 27, x, 116, W - M - x, t.deep, { height: 34 });
+  await brandFooter(t, who, t.theme);
 }
 
 /** One finished 4:5 page. */
@@ -256,15 +271,15 @@ export async function drawStage(look: string, copy: Copy, who: Who, theme: Theme
   if (look === 'hottake') {
     await t.words(clean(copy.subline, 40) || 'Unpopular opinion:', 'text', 42, M, y, WIDE, t.deep, { height: 60 });
     y += 90;
-    await t.words(first, 'display', 164, M, y, WIDE, INK, { height: 900, leading: 0.94, middle: true });
+    await t.words(first, 'display', 164, M, y, WIDE, INK, { height: 750, leading: 0.94, middle: true });
   } else {
-    const big = d ? 100 : 124;
-    y += await t.words(first, 'display', big, M, y, WIDE, INK, { height: d ? 214 : 330, leading: 0.94 }) + 22;
-    if (second) y += await t.words(second, 'display', d ? 76 : 88, M, y, WIDE, t.deep, { height: d ? 110 : 210, leading: 0.96 }) + 22;
-    const top = Math.max(y + 24, d ? 470 : 560);
+    const big = d ? 100 : 108;
+    y += await t.words(first, 'display', big, M, y, WIDE, INK, { height: d ? 214 : 262, leading: 0.94 }) + 22;
+    if (second) y += await t.words(second, 'display', d ? 70 : 72, M, y, WIDE, t.deep, { height: d ? 110 : 160, leading: 0.96 }) + 22;
+    const top = Math.max(y + 24, d ? 450 : 500);
     if (d) {
       await SCENES[d.type as keyof typeof SCENES](t, d.labels, top);
-      if (d.note) await t.words(d.note, 'text', 32, M, 1204, WIDE, second ? SOFT : t.deep, { height: 40, align: 'centre' });
+      if (d.note) await t.words(d.note, 'text', 32, M, 1092, WIDE, second ? SOFT : t.deep, { height: 40, align: 'centre' });
     } else await points(t, copy.points ?? [], top);
   }
   await frame(t, who);
